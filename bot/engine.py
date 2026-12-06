@@ -1,0 +1,274 @@
+"""Núcleo del agente: modelo que aprende, gestor de operaciones y ciclo del día.
+
+El mismo código se usa en vivo, en el calentamiento histórico y en la búsqueda
+nocturna de parámetros, para que lo que se prueba sea exactamente lo que opera.
+"""
+import math
+
+from . import config as C
+from . import features as F
+
+
+# ----------------------------- Modelo -----------------------------
+class Model:
+    """Regresión logística online: probabilidad de que SPY suba en los próximos 30 min."""
+
+    def __init__(self, d=None):
+        d = d or {}
+        self.w = list(d.get("w") or prior_weights())
+        self.b = float(d.get("b", 0.0))
+        self.n = int(d.get("n", 0))
+
+    def z(self, x):
+        return self.b + sum(wi * xi for wi, xi in zip(self.w, x))
+
+    def p(self, x):
+        z = max(-30.0, min(30.0, self.z(x)))
+        return 1.0 / (1.0 + math.exp(-z))
+
+    def update(self, x, y, lr, l2=C.L2, weight=1.0):
+        g = (self.p(x) - y) * weight
+        for i, xi in enumerate(x):
+            self.w[i] -= lr * (g * xi + l2 * self.w[i])
+        self.b -= lr * g
+        self.n += 1
+
+    def why(self, x, k=3):
+        c = sorted(((F.NAMES[i], self.w[i] * x[i]) for i in range(F.N)), key=lambda a: -abs(a[1]))
+        return [[n, round(v, 3)] for n, v in c[:k]]
+
+    def to_dict(self):
+        return {"w": [round(v, 6) for v in self.w], "b": round(self.b, 6), "n": self.n}
+
+
+def prior_weights():
+    """Punto de partida suave (seguir el impulso del día). El aprendizaje lo corrige."""
+    w = [0.0] * F.N
+    w[F.NAMES.index("mov_dia")] = 0.15
+    w[F.NAMES.index("vs_vwap")] = 0.15
+    w[F.NAMES.index("ema_9_21")] = 0.15
+    return w
+
+
+# ----------------------------- Gestor de operaciones -----------------------------
+def new_trader(usd, date, fx):
+    return {"cash": usd, "start": usd, "pos": None, "trades": [], "cool_until": 0,
+            "date": date, "fx": fx}
+
+
+def _fill(px, side, entering, slip=C.SLIPPAGE):
+    adverse = side if entering else -side
+    return px * (1 + adverse * slip)
+
+
+def _open(tr, side, price, t, atr, P, p_up, why):
+    fill = _fill(price, side, True)
+    qty = tr["cash"] / fill
+    tr["pos"] = {
+        "side": side, "qty": qty, "entry": fill, "entry_t": t, "atr": atr,
+        "stop": fill - side * P["sl_atr"] * atr, "tp": fill + side * P["tp_atr"] * atr,
+        "best": fill, "trailed": False, "p_up": round(p_up, 4), "why": why,
+        "eq0": tr["cash"],
+    }
+
+
+def _close(tr, price, t, reason, P):
+    pos = tr["pos"]
+    fill = _fill(price, pos["side"], False)
+    pnl = pos["side"] * pos["qty"] * (fill - pos["entry"])
+    tr["cash"] += pnl
+    tr["trades"].append({
+        "date": tr["date"], "side": "long" if pos["side"] > 0 else "short",
+        "entry_t": pos["entry_t"], "entry": round(pos["entry"], 4),
+        "exit_t": t, "exit": round(fill, 4), "qty": round(pos["qty"], 6),
+        "pnl_eur": round(pnl / tr["fx"], 4), "ret_pct": round(100 * pnl / pos["eq0"], 4),
+        "reason": reason, "p_up": pos["p_up"], "why": pos["why"],
+        "sl": round(pos["stop"], 4), "tp": round(pos["tp"], 4),
+    })
+    tr["pos"] = None
+    tr["cool_until"] = t + int(P["cooldown"]) * C.BAR_SEC
+
+
+def _stop_reason(pos):
+    return "stop_dinamico" if pos["trailed"] else "stop_loss"
+
+
+def check_bar(tr, bar, P):
+    """Revisa si dentro de la vela se tocó el stop o el take profit (simulación intravela)."""
+    pos = tr["pos"]
+    if not pos or bar["t"] < pos["entry_t"]:
+        return
+    s, end = pos["side"], bar["t"] + C.BAR_SEC
+    o, h, l = bar["o"], bar["h"], bar["l"]
+    adverse, favour = (l, h) if s > 0 else (h, l)
+    # 1) hueco al abrir la vela
+    if (o - pos["stop"]) * s <= 0:
+        return _close(tr, o, end, _stop_reason(pos), P)
+    if (o - pos["tp"]) * s >= 0:
+        return _close(tr, o, end, "take_profit", P)
+    # 2) dentro de la vela (si se tocan ambos, se asume lo peor: el stop)
+    if (adverse - pos["stop"]) * s <= 0:
+        return _close(tr, pos["stop"], end, _stop_reason(pos), P)
+    if (favour - pos["tp"]) * s >= 0:
+        return _close(tr, pos["tp"], end, "take_profit", P)
+    # 3) stop dinámico
+    if P["trail_atr"] > 0:
+        pos["best"] = max(pos["best"], favour) if s > 0 else min(pos["best"], favour)
+        ns = pos["best"] - s * P["trail_atr"] * pos["atr"]
+        if (ns - pos["stop"]) * s > 0:
+            pos["stop"] = ns
+            if (ns - pos["entry"]) * s > 0:
+                pos["trailed"] = True
+
+
+def check_price(tr, price, t, P):
+    pos = tr["pos"]
+    if not pos:
+        return
+    s = pos["side"]
+    if (price - pos["stop"]) * s <= 0:
+        _close(tr, price, t, _stop_reason(pos), P)
+    elif (price - pos["tp"]) * s >= 0:
+        _close(tr, price, t, "take_profit", P)
+
+
+def decide(tr, price, t, p_up, atr, P, can_enter, must_flat, why):
+    check_price(tr, price, t, P)
+    edge = p_up - 0.5
+    pos = tr["pos"]
+    if pos:
+        if must_flat:
+            return _close(tr, price, t, "cierre_dia", P)
+        if pos["side"] * edge < -P["exit_thr"]:
+            _close(tr, price, t, "señal_contraria", P)
+    if tr["pos"] is None and can_enter and t >= tr["cool_until"] and abs(edge) >= P["thr"]:
+        _open(tr, 1 if edge > 0 else -1, price, t, atr, P, p_up, why)
+
+
+def time_flags(t, open_t, close_t):
+    since, left = (t - open_t) / 60, (close_t - t) / 60
+    return since >= C.NO_ENTRY_FIRST_MIN and left > C.NO_ENTRY_LAST_MIN, left <= C.FLATTEN_LAST_MIN
+
+
+def equity(tr, price):
+    pos = tr["pos"]
+    if not pos:
+        return tr["cash"]
+    return tr["cash"] + pos["side"] * pos["qty"] * (_fill(price, pos["side"], False) - pos["entry"])
+
+
+# ----------------------------- Ciclo del día -----------------------------
+def new_state():
+    return {"version": 1, "model": Model().to_dict(), "params": dict(C.DEFAULT_PARAMS),
+            "params_history": [], "samples": [], "daily": [], "day": None,
+            "warmed": False, "pred_total": {"n": 0, "ok": 0, "nc": 0, "okc": 0}}
+
+
+class Engine:
+    def __init__(self, state, learn_online=True):
+        self.s = state
+        self.model = Model(state.get("model"))
+        self.learn = learn_online
+
+    @property
+    def P(self):
+        return self.s["params"]
+
+    @property
+    def day(self):
+        return self.s["day"]
+
+    def start_day(self, date, fx, open_t, close_t):
+        usd = C.DAILY_BUDGET_EUR * fx
+        self.s["day"] = {
+            "date": date, "fx": fx, "open_t": open_t, "close_t": close_t,
+            "trader": new_trader(usd, date, fx), "last_bar_t": 0, "pending": [],
+            "ticks": [], "bars": [], "pred": {"n": 0, "ok": 0, "nc": 0, "okc": 0},
+            "settled": False, "last": None,
+        }
+
+    def _features(self, ctx, day_start, price, t):
+        d = self.day
+        return F.compute(self.s["daily"], ctx, day_start, price, t, d["open_t"], d["close_t"])
+
+    def _label(self, t, px, final=False):
+        d, keep = self.day, []
+        for smp in d["pending"]:
+            age = t - smp["t"]
+            if age >= C.HORIZON_BARS * C.BAR_SEC or (final and age >= 3 * C.BAR_SEC):
+                ret = px / smp["px"] - 1
+                if abs(ret) >= C.MIN_MOVE:
+                    y = 1 if ret > 0 else 0
+                    ok = int((smp["p"] > 0.5) == bool(y))
+                    conf = abs(smp["p"] - 0.5) >= self.P["thr"]
+                    for st in (d["pred"], self.s["pred_total"]):
+                        st["n"] += 1; st["ok"] += ok
+                        if conf:
+                            st["nc"] += 1; st["okc"] += ok
+                    if self.learn:
+                        self.model.update(smp["x"], y, C.ONLINE_LR)
+                    d.setdefault("new_samples", []).append(
+                        [[round(v, 4) for v in smp["x"]], y, d["date"]])
+            elif not final:
+                keep.append(smp)
+        d["pending"] = keep
+
+    def on_bar(self, bar, ctx, day_start):
+        """Procesa una vela de 5 min cerrada. ctx = velas hasta esta (incluida)."""
+        d = self.day
+        check_bar(d["trader"], bar, self.P)
+        d["last_bar_t"] = bar["t"]
+        d["bars"].append([bar["t"], round(bar["o"], 3), round(bar["h"], 3),
+                          round(bar["l"], 3), round(bar["c"], 3)])
+        t_end = bar["t"] + C.BAR_SEC
+        self._label(t_end, bar["c"])
+        x, atr = self._features(ctx, day_start, bar["c"], t_end)
+        if x is not None:
+            d["pending"].append({"t": t_end, "x": x, "px": bar["c"], "p": self.model.p(x)})
+        return x, atr
+
+    def decide(self, price, t, ctx, day_start, x=None, atr=None):
+        d = self.day
+        if x is None:
+            x, atr = self._features(ctx, day_start, price, t)
+        if x is None:
+            return None
+        p = self.model.p(x)
+        can_enter, must_flat = time_flags(t, d["open_t"], d["close_t"])
+        why = self.model.why(x)
+        decide(d["trader"], price, t, p, atr, self.P, can_enter, must_flat, why)
+        d["ticks"].append([t, round(price, 3), round(p, 4)])
+        d["last"] = {"t": t, "price": price, "p_up": round(p, 4), "why": why,
+                     "atr": round(atr, 4), "x": [round(v, 3) for v in x]}
+        return p
+
+    def end_day(self, price, t):
+        d = self.day
+        tr = d["trader"]
+        if tr["pos"]:
+            _close(tr, price, t, "cierre_dia", self.P)
+        self._label(t, price, final=True)
+        d["pending"] = []
+        d["settled"] = True
+        self.s["samples"].extend(d.pop("new_samples", []))
+        self.s["samples"] = self.s["samples"][-C.SAMPLES_MAX:]
+        self.s["_samples_dirty"] = True
+        self.s["model"] = self.model.to_dict()
+        trades = tr["trades"]
+        wins = sum(1 for x in trades if x["pnl_eur"] > 0)
+        end_eur = tr["cash"] / d["fx"]
+        bh = (d["bars"][-1][4] / d["bars"][0][1] - 1) if d["bars"] else 0.0
+        pr = d["pred"]
+        return {
+            "date": d["date"], "fx": round(d["fx"], 5),
+            "end_eur": round(end_eur, 4), "pnl_eur": round(end_eur - C.DAILY_BUDGET_EUR, 4),
+            "ret_pct": round(100 * (end_eur / C.DAILY_BUDGET_EUR - 1), 4),
+            "n_trades": len(trades), "wins": wins,
+            "longs": sum(1 for x in trades if x["side"] == "long"),
+            "bh_pct": round(100 * bh, 4), "bh_eur": round(C.DAILY_BUDGET_EUR * bh, 4),
+            "pred_n": pr["n"], "pred_ok": pr["ok"], "pred_nc": pr["nc"], "pred_okc": pr["okc"],
+            "params": dict(self.P),
+        }, trades
+
+    def save_model(self):
+        self.s["model"] = self.model.to_dict()

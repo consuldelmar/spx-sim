@@ -1,0 +1,23 @@
+name: Aprendizaje nocturno
+on:
+  schedule:
+    - cron: "40 22 * * 1-5"   # 23:40 en Madrid (invierno) / 00:40 (verano), tras el cierre
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: spx-sim
+  cancel-in-progress: false
+jobs:
+  learn:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Liquidar el día y aprender
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: python3 -m bot.run nightly
+      - name: Guardar estado
+        run: .github/workflows/_commit.sh "aprendizaje $(date -u +%Y-%m-%d)"

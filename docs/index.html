@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SPX Sim · agente autónomo</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{
+  color-scheme:light;
+  --plane:#f9f9f9; --surface:#ffffff; --ink:#191919; --ink2:#666666;
+  --grid:#e7e7e7; --axis:#c2c2c2; --ring:rgba(11,11,11,.10);
+  --s1:#257de0; --s2:#f47230; --s3:#00b894; --pos:#257de0; --neg:#ec4647; --mid:#efefef;
+  --good:#006c10; --bad:#c22f30; --chip:#eef4fc;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    color-scheme:dark;
+    --plane:#0b0b0b; --surface:#191919; --ink:#efefef; --ink2:#9c9c9c;
+    --grid:#303030; --axis:#474747; --ring:rgba(255,255,255,.10);
+    --s1:#338ced; --s2:#e76624; --s3:#00a888; --pos:#338ced; --neg:#eb6263; --mid:#383838;
+    --good:#53c556; --bad:#eb6263; --chip:#1d2a3a;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--plane);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{padding:18px 16px 8px;max-width:1100px;margin:0 auto}
+h1{font-size:20px;margin:0 0 4px}
+.sub{color:var(--ink2);font-size:13px}
+.status{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:3px 10px;border-radius:99px;background:var(--chip);margin-top:8px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ink2)}
+.dot.on{background:#0aac23}
+nav{position:sticky;top:0;z-index:5;background:var(--plane);border-bottom:1px solid var(--ring)}
+nav .in{max-width:1100px;margin:0 auto;display:flex;gap:4px;padding:6px 10px;overflow-x:auto}
+nav button{border:0;background:none;color:var(--ink2);font:inherit;font-weight:600;padding:8px 12px;border-radius:8px;cursor:pointer;white-space:nowrap}
+nav button.on{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--ring)}
+main{max-width:1100px;margin:0 auto;padding:12px}
+section{display:none}
+section.on{display:block}
+.card{background:var(--surface);border-radius:14px;box-shadow:0 0 0 1px var(--ring);padding:14px;margin-bottom:12px}
+.card h2{font-size:15px;margin:0 0 2px}
+.card .note{color:var(--ink2);font-size:13px;margin:0 0 10px}
+.hero{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end}
+.hero .big{font-size:38px;font-weight:700;line-height:1}
+.hero .lbl{font-size:13px;color:var(--ink2)}
+.up{color:var(--good)} .down{color:var(--bad)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tile{background:var(--surface);border-radius:12px;box-shadow:0 0 0 1px var(--ring);padding:10px 12px}
+.tile .v{font-size:22px;font-weight:700}
+.tile .k{font-size:12px;color:var(--ink2)}
+.tile .h{font-size:12px;color:var(--ink2);margin-top:2px}
+.chart{position:relative;height:260px}
+.chart.sm{height:170px}
+.chart.xs{height:120px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:6px 6px;border-bottom:1px solid var(--grid);white-space:nowrap}
+th{color:var(--ink2);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.pill{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;box-shadow:0 0 0 1px var(--ring)}
+.pos{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:10px}
+.pos div{font-size:13px}.pos b{display:block;font-size:16px}
+.why{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.why span{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--chip)}
+.seg{display:inline-flex;background:var(--plane);border-radius:10px;box-shadow:0 0 0 1px var(--ring);padding:3px;margin-bottom:10px}
+.seg button{border:0;background:none;color:var(--ink2);font:inherit;font-size:13px;font-weight:600;padding:6px 12px;border-radius:8px;cursor:pointer}
+.seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--ring)}
+.empty{color:var(--ink2);font-size:14px;padding:16px 4px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink2);margin-bottom:6px}
+.legend i{display:inline-block;width:12px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+details summary{cursor:pointer;color:var(--ink2);font-size:13px}
+footer{max-width:1100px;margin:0 auto;padding:10px 16px 30px;color:var(--ink2);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>SPX Sim · agente autónomo</h1>
+  <div class="sub">Simulación sin dinero real: 100 € nuevos cada día operando SPY (réplica del S&amp;P 500) en largo y en corto, con stop loss y take profit. El agente aprende solo de sus aciertos y errores.</div>
+  <div class="status"><span class="dot" id="dot"></span><span id="status">Cargando…</span></div>
+</header>
+<nav><div class="in">
+  <button data-tab="hoy" class="on">Hoy</button>
+  <button data-tab="res">Resultados</button>
+  <button data-tab="apr">Aprendizaje</button>
+  <button data-tab="ops">Operaciones</button>
+  <button data-tab="info">Cómo funciona</button>
+</div></nav>
+<main>
+
+<!-- ============ HOY ============ -->
+<section id="hoy" class="on">
+  <div class="card">
+    <div class="hero">
+      <div><div class="lbl" id="hoyDate">Hoy</div><div class="big" id="hoyPnl">—</div></div>
+      <div><div class="lbl">Capital</div><div style="font-size:20px;font-weight:700" id="hoyEq">—</div></div>
+      <div><div class="lbl">SPY</div><div style="font-size:20px;font-weight:700" id="hoyPx">—</div></div>
+      <div><div class="lbl">Operaciones</div><div style="font-size:20px;font-weight:700" id="hoyN">—</div></div>
+      <div><div class="lbl">Si solo compraba y mantenía</div><div style="font-size:20px;font-weight:700" id="hoyBH">—</div></div>
+    </div>
+    <div id="hoyPos"></div>
+  </div>
+  <div class="card">
+    <h2>Precio de SPY hoy (velas de 5 min)</h2>
+    <p class="note">▲ entrada en largo · ▼ entrada en corto · ✕ salida. Líneas discontinuas: stop y take profit de la posición abierta. Hora de Madrid.</p>
+    <div class="chart" id="cPriceW"><canvas id="cPrice"></canvas></div>
+  </div>
+  <div class="card">
+    <h2>Lo que piensa el agente: probabilidad de que suba en 30 min</h2>
+    <p class="note">Por encima de la banda abre largo; por debajo, corto; dentro, espera.</p>
+    <div class="chart sm"><canvas id="cProb"></canvas></div>
+  </div>
+  <div class="card">
+    <h2>Operaciones de hoy</h2>
+    <div class="scroll" id="hoyTrades"></div>
+  </div>
+</section>
+
+<!-- ============ RESULTADOS ============ -->
+<section id="res">
+  <div class="seg" id="segRes"><button data-src="live" class="on">En vivo</button><button data-src="bt">Calentamiento (histórico)</button></div>
+  <p class="note" id="resNote" style="color:var(--ink2);font-size:13px;margin:-4px 0 10px"></p>
+  <div class="tiles" id="tiles"></div>
+  <div class="grid2" style="margin-top:12px">
+    <div class="card">
+      <h2>Resultado de cada día</h2>
+      <p class="note">Ganancia o pérdida sobre los 100 € del día.</p>
+      <div class="chart"><canvas id="cDays"></canvas></div>
+    </div>
+    <div class="card">
+      <h2>Acumulado: agente frente a comprar y mantener</h2>
+      <p class="note">Suma de los resultados diarios (cada día empieza con 100 €).</p>
+      <div class="legend"><span><i style="background:var(--s1)"></i>Agente</span><span><i style="background:var(--s2)"></i>Comprar y mantener</span></div>
+      <div class="chart"><canvas id="cCum"></canvas></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>% de acierto (media móvil de 5 días)</h2>
+    <p class="note">Operaciones ganadoras y predicciones de dirección correctas. La línea gris es el 50 % (azar).</p>
+    <div class="legend"><span><i style="background:var(--s1)"></i>Operaciones ganadoras</span><span><i style="background:var(--s3)"></i>Predicciones correctas</span></div>
+    <div class="chart sm"><canvas id="cHit"></canvas></div>
+  </div>
+  <div class="card">
+    <h2>Desglose por días</h2>
+    <div class="scroll" id="daysTable"></div>
+  </div>
+</section>
+
+<!-- ============ APRENDIZAJE ============ -->
+<section id="apr">
+  <div class="card">
+    <h2>En qué se fija el agente ahora</h2>
+    <p class="note">Peso de cada señal en la predicción. Azul: empuja a comprar cuando la señal es positiva; rojo: lo contrario (p. ej., un rojo en «RSI» significa que apuesta por la vuelta a la media).</p>
+    <div class="chart" style="height:380px"><canvas id="cW"></canvas></div>
+  </div>
+  <div class="card">
+    <h2>Parámetros de riesgo actuales</h2>
+    <p class="note">Se ajustan cada noche por prueba y error con los últimos días. ATR = movimiento típico de una vela de 5 min.</p>
+    <div class="tiles" id="paramTiles"></div>
+  </div>
+  <div class="card">
+    <h2>Cómo han ido cambiando</h2>
+    <div class="seg" id="segPar"><button data-src="live" class="on">En vivo</button><button data-src="all">Incluye calentamiento</button></div>
+    <div class="grid3" id="paramCharts"></div>
+  </div>
+  <div class="card">
+    <h2>Diario de aprendizaje (cada noche)</h2>
+    <p class="note">«Objetivo» combina beneficio, % de acierto y caída máxima en los últimos días simulados: actual frente a la mejor combinación encontrada.</p>
+    <div class="scroll" id="learnTable"></div>
+  </div>
+</section>
+
+<!-- ============ OPERACIONES ============ -->
+<section id="ops">
+  <div class="seg" id="segOps"><button data-src="live" class="on">En vivo</button><button data-src="bt">Calentamiento</button></div>
+  <div class="grid2">
+    <div class="card"><h2>Por qué se cierran</h2><div class="scroll" id="reasons"></div></div>
+    <div class="card"><h2>Largos frente a cortos</h2><div class="scroll" id="sides"></div></div>
+  </div>
+  <div class="card">
+    <h2>Últimas operaciones</h2>
+    <div class="scroll" id="opsTable"></div>
+  </div>
+</section>
+
+<!-- ============ INFO ============ -->
+<section id="info">
+  <div class="card">
+    <h2>Cómo funciona</h2>
+    <p>Cada 5 minutos, mientras Wall Street está abierto (15:30–22:00 hora de Madrid), un proceso automático en GitHub:</p>
+    <ol>
+      <li>Descarga el precio de SPY y sus velas de 5 minutos (Alpaca, datos IEX en tiempo real).</li>
+      <li>Calcula 13 señales: tendencia de los últimos días, apertura frente al cierre anterior, máximos y mínimos de ayer y de hoy, VWAP, medias, RSI, impulso, volumen y hora de la sesión.</li>
+      <li>Un modelo estima la probabilidad de que el precio suba en los próximos 30 minutos.</li>
+      <li>Si la ventaja supera el umbral, abre largo o corto con todo el capital del día, con stop loss, take profit y stop dinámico. Cierra si la señal se gira o a falta de 10 minutos para el cierre.</li>
+      <li>Entre ejecuciones revisa las velas por si se tocó el stop o el objetivo (si se tocan ambos, asume lo peor).</li>
+    </ol>
+    <p><b>Aprendizaje.</b> Cada predicción se comprueba 30 minutos después y corrige los pesos del modelo al momento. Cada noche se reentrena con toda la memoria (lo reciente pesa más) y prueba ~250 combinaciones de stop, take profit, umbral y stop dinámico sobre los últimos 15 días; los parámetros se mueven solo un 40 % hacia la mejor combinación para no sobreajustarse al ruido.</p>
+    <p><b>Calentamiento.</b> Antes del primer día en vivo, el agente repasó ~70 días de historia real como si los viviera, aprendiendo igual que lo hará en vivo. Esos resultados se muestran aparte.</p>
+    <p><b>Supuestos.</b> 100 € nuevos cada día (convertidos a dólares al cambio del BCE), sin apalancamiento, sin posiciones de un día para otro, coste simulado del 0,01 % por operación y lado. El S&amp;P 500 no se puede comprar directamente: SPY es el fondo que lo replica.</p>
+    <p class="note">Es una simulación con fines de prueba. Resultados pasados o simulados no garantizan resultados futuros.</p>
+  </div>
+</section>
+</main>
+<footer id="foot"></footer>
+
+<script>
+const $ = s => document.querySelector(s);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const tz = 'Europe/Madrid';
+const fT = new Intl.DateTimeFormat('es-ES',{timeZone:tz,hour:'2-digit',minute:'2-digit'});
+const fDT = new Intl.DateTimeFormat('es-ES',{timeZone:tz,day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+const nf = (v,d=2)=> v==null||isNaN(v)?'—':v.toLocaleString('es-ES',{minimumFractionDigits:d,maximumFractionDigits:d});
+const eur = (v,d=2)=> v==null?'—':(v>0?'+':'')+nf(v,d)+' €';
+const pct = (v,d=1)=> v==null||isNaN(v)?'—':nf(v,d)+' %';
+const cls = v => v>0?'up':(v<0?'down':'');
+const dLabel = s => { const [y,m,d]=s.split('-'); return `${d}/${m}`; };
+const REASON = {stop_loss:'Stop loss',stop_dinamico:'Stop dinámico',take_profit:'Take profit','señal_contraria':'Señal contraria',cierre_dia:'Cierre del día'};
+let D = {}, charts = {}, src = {res:'live', ops:'live', par:'live'};
+
+async function get(f){ try{ const r = await fetch(`data/${f}?t=${Date.now()}`); return r.ok? await r.json(): null; }catch(e){ return null; } }
+async function load(){
+  const [live, days, trades, bdays, btrades, model] = await Promise.all(
+    ['live.json','days.json','trades.json','backtest_days.json','backtest_trades.json','model.json'].map(get));
+  D = {live, days:days||[], trades:trades||[], bdays:bdays||[], btrades:btrades||[], model};
+  if(!D.days.length && D.bdays.length && !load.once){ src.res='bt'; src.ops='bt'; src.par='all'; setSeg('#segRes','bt'); setSeg('#segOps','bt'); setSeg('#segPar','all'); }
+  load.once = true;
+  render();
+}
+function setSeg(id,v){ document.querySelectorAll(id+' button').forEach(b=>b.classList.toggle('on',b.dataset.src===v)); }
+
+function base(){
+  Chart.defaults.font.family = 'system-ui,-apple-system,"Segoe UI",sans-serif';
+  Chart.defaults.font.size = 11;
+  Chart.defaults.color = css('--ink2');
+  Chart.defaults.borderColor = css('--grid');
+  Chart.defaults.plugins.legend.display = false;
+  Chart.defaults.plugins.tooltip.backgroundColor = css('--surface');
+  Chart.defaults.plugins.tooltip.titleColor = css('--ink');
+  Chart.defaults.plugins.tooltip.bodyColor = css('--ink');
+  Chart.defaults.plugins.tooltip.borderColor = css('--axis');
+  Chart.defaults.plugins.tooltip.borderWidth = 1;
+  Chart.defaults.maintainAspectRatio = false;
+  Chart.defaults.animation = false;
+}
+function mk(id, cfg){ if(charts[id]) charts[id].destroy(); charts[id] = new Chart(document.getElementById(id), cfg); }
+const axis = (o={}) => Object.assign({grid:{color:css('--grid'),drawTicks:false},border:{color:css('--axis')},ticks:{padding:6}},o);
+
+/* ---------------- HOY ---------------- */
+function hourTicks(ax){ const t=[{value:ax.min}]; let h=Math.ceil(ax.min/3600)*3600; const step=ax.width<500?7200:3600;
+  if(step===7200 && (h/3600)%2) h+=3600; for(;h<=ax.max;h+=step) if(h-ax.min>1200) t.push({value:h}); ax.ticks=t; }
+function renderToday(){
+  const L = D.live, d = L && L.day;
+  const open = L && L.market_open;
+  $('#dot').classList.toggle('on', !!open);
+  $('#status').textContent = L ? `${open?'Mercado abierto':'Mercado cerrado'} · actualizado ${fDT.format(new Date(L.updated*1000))}` : 'Sin datos todavía';
+  if(!d){ $('#hoyDate').textContent='Aún no ha operado ningún día en vivo'; return; }
+  const bh = d.bars.length ? 100*(d.bars[d.bars.length-1][4]/d.bars[0][1]-1) : null;
+  $('#hoyDate').textContent = `${d.settled?'Resultado del':'Hoy,'} ${d.date.split('-').reverse().join('/')}`;
+  $('#hoyPnl').textContent = eur(d.pnl_eur); $('#hoyPnl').className='big '+cls(d.pnl_eur);
+  $('#hoyEq').textContent = nf(d.equity_eur)+' €';
+  $('#hoyPx').textContent = d.price? nf(d.price)+' $':'—';
+  $('#hoyN').textContent = d.trades.length + (d.trades.length? ` (${d.trades.filter(t=>t.pnl_eur>0).length} ganadoras)`:'');
+  $('#hoyBH').textContent = eur(bh); $('#hoyBH').className = cls(bh);
+  const p = d.position, last = d.last;
+  let h = '';
+  if(p){
+    h += `<div class="pos">
+      <div>Posición<b>${p.side==='long'?'▲ Largo':'▼ Corto'}</b></div>
+      <div>Entrada<b>${nf(p.entry)} $</b><span class="sub">${fT.format(new Date(p.entry_t*1000))}</span></div>
+      <div>Stop${p.trailed?' (dinámico)':''}<b>${nf(p.stop)} $</b></div>
+      <div>Take profit<b>${nf(p.tp)} $</b></div>
+      <div>Latente<b class="${cls(p.unreal_eur)}">${eur(p.unreal_eur)}</b></div></div>`;
+  } else if(!d.settled){ h += `<div class="pos"><div>Posición<b>Sin posición</b></div></div>`; }
+  if(last && !d.settled){
+    h += `<div class="why"><span>P(sube) ${nf(last.p_up*100,1)} %</span>` +
+      last.why.map(([n,v])=>`<span>${v>0?'↑':'↓'} ${D.model?.labels?.[n]||n}</span>`).join('') + `</div>`;
+  }
+  $('#hoyPos').innerHTML = h;
+
+  const px = d.bars.map(b=>({x:b[0]+300, y:b[4]}));
+  const entL = d.trades.filter(t=>t.side==='long').map(t=>({x:t.entry_t,y:t.entry}));
+  const entS = d.trades.filter(t=>t.side==='short').map(t=>({x:t.entry_t,y:t.entry}));
+  const ex = d.trades.map(t=>({x:t.exit_t,y:t.exit,r:t.reason,pnl:t.pnl_eur}));
+  if(p){ (p.side==='long'?entL:entS).push({x:p.entry_t,y:p.entry}); }
+  const ds = [
+    {type:'line',label:'SPY',data:px,borderColor:css('--s1'),borderWidth:2,pointRadius:0,tension:0},
+    {type:'scatter',label:'Entrada largo',data:entL,pointStyle:'triangle',pointRadius:7,pointBackgroundColor:css('--pos'),pointBorderColor:css('--surface'),pointBorderWidth:2},
+    {type:'scatter',label:'Entrada corto',data:entS,pointStyle:'triangle',rotation:180,pointRadius:7,pointBackgroundColor:css('--neg'),pointBorderColor:css('--surface'),pointBorderWidth:2},
+    {type:'scatter',label:'Salida',data:ex,pointStyle:'crossRot',pointRadius:7,borderWidth:2,pointBorderColor:css('--ink')},
+  ];
+  if(p && px.length){
+    const xs=[p.entry_t, px[px.length-1].x];
+    ds.push({type:'line',label:'Stop',data:xs.map(x=>({x,y:p.stop})),borderColor:css('--neg'),borderDash:[5,4],borderWidth:1.5,pointRadius:0});
+    ds.push({type:'line',label:'Take profit',data:xs.map(x=>({x,y:p.tp})),borderColor:css('--good'),borderDash:[5,4],borderWidth:1.5,pointRadius:0});
+  }
+  const xr = {min:d.open_t, max:d.close_t};
+  mk('cPrice',{data:{datasets:ds},options:{parsing:false,interaction:{mode:'nearest',intersect:false},
+    scales:{x:axis({type:'linear',...xr,ticks:{callback:v=>fT.format(new Date(v*1000))},afterBuildTicks:hourTicks}),y:axis({ticks:{callback:v=>nf(v,1)}})},
+    plugins:{tooltip:{callbacks:{title:it=>fT.format(new Date(it[0].parsed.x*1000)),
+      label:c=>{const r=c.raw; let s=`${c.dataset.label}: ${nf(c.parsed.y)} $`; if(r.r) s+=` · ${REASON[r.r]||r.r} · ${eur(r.pnl)}`; return s;}}}}}});
+
+  const thr = (D.model?.params?.thr)||0.05;
+  const pr = d.ticks.map(t=>({x:t[0],y:t[2]*100}));
+  const band = v => [{x:xr.min,y:v},{x:xr.max,y:v}];
+  mk('cProb',{data:{datasets:[
+    {type:'line',label:'Umbral largo',data:band(50+thr*100),borderColor:css('--axis'),borderDash:[4,4],borderWidth:1,pointRadius:0},
+    {type:'line',label:'Umbral corto',data:band(50-thr*100),borderColor:css('--axis'),borderDash:[4,4],borderWidth:1,pointRadius:0},
+    {type:'line',label:'P(sube)',data:pr,borderColor:css('--s1'),borderWidth:2,pointRadius:0,tension:0}]},
+    options:{parsing:false,interaction:{mode:'nearest',axis:'x',intersect:false},
+    scales:{x:axis({type:'linear',...xr,ticks:{callback:v=>fT.format(new Date(v*1000))},afterBuildTicks:hourTicks}),
+      y:axis({min:Math.max(0,Math.min(30,...pr.map(p=>p.y))-2),max:Math.min(100,Math.max(70,...pr.map(p=>p.y))+2),ticks:{callback:v=>v+' %'}})},
+    plugins:{tooltip:{filter:c=>c.datasetIndex===2,callbacks:{title:it=>fT.format(new Date(it[0].parsed.x*1000)),label:c=>`P(sube): ${nf(c.parsed.y,1)} %`}}}}});
+  $('#hoyTrades').innerHTML = tradeTable(d.trades.slice().reverse(), false) || '<div class="empty">Todavía ninguna operación hoy.</div>';
+}
+
+function tradeTable(tr, withDate){
+  if(!tr.length) return '';
+  return `<table><tr>${withDate?'<th>Día</th>':''}<th>Tipo</th><th class="n">Resultado</th><th>Motivo de cierre</th><th>Entrada</th><th>Salida</th><th class="n">Precio entrada</th><th class="n">Precio salida</th><th>Por qué entró</th></tr>` +
+    tr.map(t=>`<tr>${withDate?`<td>${dLabel(t.date)}</td>`:''}<td>${t.side==='long'?'▲ Largo':'▼ Corto'}</td>
+      <td class="n ${cls(t.pnl_eur)}">${eur(t.pnl_eur)}</td><td>${REASON[t.reason]||t.reason}</td>
+      <td>${fT.format(new Date(t.entry_t*1000))}</td><td>${fT.format(new Date(t.exit_t*1000))}</td>
+      <td class="n">${nf(t.entry)}</td><td class="n">${nf(t.exit)}</td>
+      <td style="color:var(--ink2)">${(t.why||[]).slice(0,2).map(([n,v])=>(v>0?'↑ ':'↓ ')+(D.model?.labels?.[n]||n)).join(' · ')}</td></tr>`).join('') + '</table>';
+}
+
+/* ---------------- RESULTADOS ---------------- */
+function stats(days, trades){
+  const n = days.length, tot = days.reduce((a,d)=>a+d.pnl_eur,0), bh = days.reduce((a,d)=>a+d.bh_eur,0);
+  const w = trades.filter(t=>t.pnl_eur>0), l = trades.filter(t=>t.pnl_eur<=0);
+  const gw = w.reduce((a,t)=>a+t.pnl_eur,0), gl = -l.reduce((a,t)=>a+t.pnl_eur,0);
+  let cum=0, peak=0, dd=0; days.forEach(d=>{cum+=d.pnl_eur; peak=Math.max(peak,cum); dd=Math.max(dd,peak-cum);});
+  const pn = days.reduce((a,d)=>a+(d.pred_n||0),0), pok = days.reduce((a,d)=>a+(d.pred_ok||0),0);
+  const best = days.reduce((a,d)=>!a||d.pnl_eur>a.pnl_eur?d:a,null), worst = days.reduce((a,d)=>!a||d.pnl_eur<a.pnl_eur?d:a,null);
+  return {n, tot, mean:n?tot/n:null, bh, posDays:n?100*days.filter(d=>d.pnl_eur>0).length/n:null,
+    beat:n?100*days.filter(d=>d.pnl_eur>d.bh_eur).length/n:null, nt:trades.length, hit:trades.length?100*w.length/trades.length:null,
+    aw:w.length?gw/w.length:null, al:l.length?-gl/l.length:null, pf:gl>0?gw/gl:null, dd, pred:pn?100*pok/pn:null, best, worst};
+}
+function tile(k,v,h,c=''){ return `<div class="tile"><div class="k">${k}</div><div class="v ${c}">${v}</div>${h?`<div class="h">${h}</div>`:''}</div>`; }
+function renderResults(){
+  const live = src.res==='live';
+  const days = live? D.days : D.bdays, trades = live? D.trades : D.btrades;
+  const wu = D.model?.warmup;
+  $('#resNote').textContent = live ? (days.length? `${days.length} días en vivo.` : 'Aún no hay días en vivo: el primero se completa al cierre de Wall Street (22:00 de Madrid).')
+    : (wu? `Repaso de ${wu.days} días reales (${wu.from} → ${wu.to}) aprendiendo sobre la marcha, como si los viviera.` : '');
+  const s = stats(days, trades);
+  $('#tiles').innerHTML = !days.length ? '' : [
+    tile('Resultado acumulado', eur(s.tot), `${s.n} días × 100 €`, cls(s.tot)),
+    tile('Media por día', eur(s.mean), `${pct(s.mean)} diario`, cls(s.mean)),
+    tile('% de acierto (operaciones)', pct(s.hit), `${s.nt} operaciones · ${nf(s.nt/s.n,1)}/día`),
+    tile('Predicciones correctas', pct(s.pred), 'dirección a 30 min'),
+    tile('Días en positivo', pct(s.posDays,0), `${days.filter(d=>d.pnl_eur>0).length} de ${s.n}`),
+    tile('Comprar y mantener', eur(s.bh), `el agente gana ${pct(s.beat,0)} de los días`, cls(s.bh)),
+    tile('Ganancia media / pérdida media', `${nf(s.aw)} / ${nf(s.al)}`, 'en € por operación'),
+    tile('Factor de beneficio', nf(s.pf), 'ganado ÷ perdido (>1 es bueno)'),
+    tile('Mejor día', eur(s.best?.pnl_eur), s.best?dLabel(s.best.date):'', cls(s.best?.pnl_eur)),
+    tile('Peor día', eur(s.worst?.pnl_eur), s.worst?dLabel(s.worst.date):'', cls(s.worst?.pnl_eur)),
+    tile('Caída máxima', s.dd>0.005? eur(-s.dd) : '0,00 €', 'desde el máximo acumulado'),
+  ].join('');
+  const labels = days.map(d=>dLabel(d.date));
+  mk('cDays',{type:'bar',data:{labels,datasets:[{label:'Resultado',data:days.map(d=>d.pnl_eur),
+      backgroundColor:days.map(d=>d.pnl_eur>=0?css('--pos'):css('--neg')),borderRadius:4,borderSkipped:'start',maxBarThickness:28,barPercentage:.85,categoryPercentage:.9}]},
+    options:{scales:{x:axis({grid:{display:false},ticks:{maxTicksLimit:10,autoSkip:true}}),y:axis({ticks:{callback:v=>nf(v,1)+' €'}})},
+      plugins:{tooltip:{callbacks:{label:c=>{const d=days[c.dataIndex]; return [`Agente: ${eur(d.pnl_eur)} (${d.n_trades} op., ${d.wins} ganadoras)`,`Comprar y mantener: ${eur(d.bh_eur)}`];}}}}}});
+  let a=0,b=0; const ca=days.map(d=>a+=d.pnl_eur), cb=days.map(d=>b+=d.bh_eur);
+  mk('cCum',{type:'line',data:{labels,datasets:[
+      {label:'Agente',data:ca,borderColor:css('--s1'),borderWidth:2,pointRadius:0,tension:0},
+      {label:'Comprar y mantener',data:cb,borderColor:css('--s2'),borderWidth:2,pointRadius:0,tension:0}]},
+    options:{interaction:{mode:'index',intersect:false},scales:{x:axis({grid:{display:false},ticks:{maxTicksLimit:10}}),y:axis({ticks:{callback:v=>nf(v,Math.abs(v)<10?1:0)+' €'}})},
+      plugins:{tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${eur(c.parsed.y)}`}}}}});
+  const roll = (arr,k,fn)=>arr.map((_,i)=>{const sl=arr.slice(Math.max(0,i-k+1),i+1); return fn(sl);});
+  const hitR = roll(days,5,sl=>{const n=sl.reduce((a,d)=>a+d.n_trades,0); return n?100*sl.reduce((a,d)=>a+d.wins,0)/n:null;});
+  const prR = roll(days,5,sl=>{const n=sl.reduce((a,d)=>a+(d.pred_n||0),0); return n?100*sl.reduce((a,d)=>a+(d.pred_ok||0),0)/n:null;});
+  mk('cHit',{type:'line',data:{labels,datasets:[
+      {label:'50 %',data:labels.map(()=>50),borderColor:css('--axis'),borderDash:[4,4],borderWidth:1,pointRadius:0},
+      {label:'Operaciones ganadoras',data:hitR,borderColor:css('--s1'),borderWidth:2,pointRadius:0,tension:0},
+      {label:'Predicciones correctas',data:prR,borderColor:css('--s3'),borderWidth:2,pointRadius:0,tension:0}]},
+    options:{interaction:{mode:'index',intersect:false},scales:{x:axis({grid:{display:false},ticks:{maxTicksLimit:10}}),y:axis({ticks:{callback:v=>v+' %'}})},
+      plugins:{tooltip:{filter:c=>c.datasetIndex>0,callbacks:{label:c=>`${c.dataset.label}: ${pct(c.parsed.y)}`}}}}});
+  $('#daysTable').innerHTML = !days.length? '<div class="empty">Sin días todavía.</div>' :
+    `<table><tr><th>Día</th><th class="n">Resultado</th><th class="n">Op.</th><th class="n">Acierto</th><th class="n">Predicción</th><th class="n">Comprar y mantener</th></tr>` +
+    days.slice().reverse().map(d=>`<tr><td>${d.date.split('-').reverse().join('/')}</td><td class="n ${cls(d.pnl_eur)}">${eur(d.pnl_eur)}</td>
+      <td class="n">${d.n_trades}</td><td class="n">${d.n_trades?pct(100*d.wins/d.n_trades,0):'—'}</td>
+      <td class="n">${d.pred_n?pct(100*d.pred_ok/d.pred_n,0):'—'}</td><td class="n ${cls(d.bh_eur)}">${eur(d.bh_eur)}</td></tr>`).join('') + '</table>';
+}
+
+/* ---------------- APRENDIZAJE ---------------- */
+const PRANGE = {thr:[0,0.2],sl_atr:[0,4.5],tp_atr:[0,6.5],trail_atr:[0,4.5],exit_thr:[0,1],cooldown:[0,3]};
+const PARAMS = [
+  ['thr','Umbral para entrar', v=>`${nf(v*100,1)} pp`, 'ventaja mínima sobre 50 %'],
+  ['sl_atr','Stop loss', v=>`${nf(v,2)} × ATR`, 'distancia de la pérdida máxima'],
+  ['tp_atr','Take profit', v=>`${nf(v,2)} × ATR`, 'objetivo de ganancia (orden límite)'],
+  ['trail_atr','Stop dinámico', v=>v>0?`${nf(v,2)} × ATR`:'desactivado', 'sigue al precio si va a favor'],
+  ['exit_thr','Salida por señal contraria', v=>v>=0.5?'nunca':`${nf(v*100,1)} pp`, 'cierra si la previsión se gira'],
+  ['cooldown','Espera tras cerrar', v=>`${v} velas`, 'velas de 5 min'],
+];
+function renderLearning(){
+  const M = D.model; if(!M) return;
+  const items = M.names.map((n,i)=>({n:M.labels[n]||n,w:M.w[i]})).sort((a,b)=>Math.abs(b.w)-Math.abs(a.w));
+  mk('cW',{type:'bar',data:{labels:items.map(i=>i.n),datasets:[{label:'Peso',data:items.map(i=>i.w),
+      backgroundColor:items.map(i=>i.w>=0?css('--pos'):css('--neg')),borderRadius:4,barPercentage:.8}]},
+    options:{indexAxis:'y',scales:{x:axis(),y:axis({grid:{display:false}})},
+      plugins:{tooltip:{callbacks:{label:c=>`Peso: ${nf(c.parsed.x,3)}`}}}}});
+  const P = M.params;
+  $('#paramTiles').innerHTML = PARAMS.map(([k,l,f,h])=>tile(l,f(P[k]),h)).join('') +
+    tile('Ejemplos en memoria', nf(M.samples,0), `${nf(M.updates,0)} actualizaciones del modelo`) +
+    tile('Acierto total de predicción', M.pred_total?.n? pct(100*M.pred_total.ok/M.pred_total.n):'—', M.pred_total?.n? `${nf(M.pred_total.n,0)} predicciones comprobadas`:'');
+  let H = M.history||[]; if(src.par==='live') H = H.filter(h=>h.tag!=='calentamiento');
+  $('#paramCharts').innerHTML = H.length? PARAMS.map(([k,l])=>`<div><div style="font-size:13px;font-weight:600">${l}</div><div class="chart xs"><canvas id="pc_${k}"></canvas></div></div>`).join('')
+    : '<div class="empty">Aún no hay noches de aprendizaje en vivo.</div>';
+  if(H.length) PARAMS.forEach(([k,l,f])=>mk('pc_'+k,{type:'line',data:{labels:H.map(h=>dLabel(h.date)),datasets:[{label:l,data:H.map(h=>h.after[k]),borderColor:css('--s1'),borderWidth:2,pointRadius:H.length<20?3:0,tension:0}]},
+    options:{interaction:{mode:'index',intersect:false},scales:{x:axis({grid:{display:false},ticks:{maxTicksLimit:5}}),y:axis({min:PRANGE[k][0],max:PRANGE[k][1],ticks:{maxTicksLimit:4}})},plugins:{tooltip:{callbacks:{label:c=>f(c.parsed.y)}}}}}));
+  $('#learnTable').innerHTML = !H.length? '' : `<table><tr><th>Noche</th><th class="n">Objetivo actual → mejor</th><th class="n">Acierto mejor</th><th class="n">Resultado mejor</th><th class="n">Combinaciones</th><th class="n">Ejemplos</th></tr>` +
+    H.slice().reverse().slice(0,60).map(h=>`<tr><td>${dLabel(h.date)}${h.tag==='calentamiento'?' <span class="pill">calent.</span>':''}</td>
+      <td class="n">${nf(h.obj_before)} → ${nf(h.obj_best)}</td><td class="n">${pct(100*h.info_best.hit,0)}</td>
+      <td class="n">${pct(h.info_best.total_pct,2)}</td><td class="n">${h.candidates}</td><td class="n">${nf(h.samples,0)}</td></tr>`).join('') + '</table>';
+}
+
+/* ---------------- OPERACIONES ---------------- */
+function renderOps(){
+  const tr = src.ops==='live'? D.trades : D.btrades;
+  const grp = (key)=>{ const g={}; tr.forEach(t=>{const k=key(t); (g[k]=g[k]||[]).push(t);}); return g; };
+  const tbl = (g,lab)=>`<table><tr><th>${lab}</th><th class="n">Nº</th><th class="n">% ganadoras</th><th class="n">Resultado</th><th class="n">Media</th></tr>`+
+    Object.entries(g).sort((a,b)=>b[1].length-a[1].length).map(([k,v])=>{const s=v.reduce((a,t)=>a+t.pnl_eur,0);
+      return `<tr><td>${REASON[k]||(k==='long'?'▲ Largos':k==='short'?'▼ Cortos':k)}</td><td class="n">${v.length}</td><td class="n">${pct(100*v.filter(t=>t.pnl_eur>0).length/v.length,0)}</td><td class="n ${cls(s)}">${eur(s)}</td><td class="n ${cls(s)}">${eur(s/v.length,3)}</td></tr>`;}).join('')+'</table>';
+  $('#reasons').innerHTML = tr.length? tbl(grp(t=>t.reason),'Motivo') : '<div class="empty">Sin operaciones.</div>';
+  $('#sides').innerHTML = tr.length? tbl(grp(t=>t.side),'Lado') : '';
+  $('#opsTable').innerHTML = tradeTable(tr.slice(-150).reverse(), true) || '<div class="empty">Sin operaciones.</div>';
+}
+
+function render(){
+  base();
+  const vis = document.querySelector('section.on').id;
+  renderToday(); renderResults(); renderLearning(); renderOps();
+  $('#foot').textContent = D.model? `Modelo actualizado ${fDT.format(new Date(D.model.updated*1000))} · coste simulado ${nf(D.model.config.slippage*100,2)} % por lado · horizonte de predicción ${D.model.config.horizon_min} min` : '';
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.tab));
+  render();
+});
+[['#segRes','res'],['#segOps','ops'],['#segPar','par']].forEach(([id,k])=>document.querySelectorAll(id+' button').forEach(b=>b.onclick=()=>{src[k]=b.dataset.src; setSeg(id,b.dataset.src); render();}));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+load();
+setInterval(()=>{ if(!document.hidden) load(); }, 60000);
+</script>
+</body>
+</html>

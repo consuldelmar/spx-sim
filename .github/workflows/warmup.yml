@@ -1,0 +1,26 @@
+name: Calentamiento (entrenar con historia)
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Repetir aunque ya esté calentado (borra el modelo aprendido)"
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency:
+  group: spx-sim
+  cancel-in-progress: false
+jobs:
+  warmup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Entrenar con los últimos ~70 días
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: python3 -m bot.run warmup ${{ inputs.force && 'force' || '' }}
+      - name: Guardar estado
+        run: .github/workflows/_commit.sh "calentamiento $(date -u +%Y-%m-%d)"

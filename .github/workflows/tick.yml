@@ -1,0 +1,25 @@
+name: Tick (cada 5 min con mercado abierto)
+on:
+  schedule:
+    # 13:00–21:55 UTC, lunes a viernes. Cubre la sesión de EE. UU. en horario de invierno y de verano;
+    # el script consulta el reloj de Alpaca y no hace nada si el mercado está cerrado.
+    - cron: "*/5 13-21 * * 1-5"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: spx-sim
+  cancel-in-progress: false
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ejecutar agente
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: python3 -m bot.run tick
+      - name: Guardar estado
+        run: .github/workflows/_commit.sh "tick $(date -u +%Y-%m-%dT%H:%MZ)"

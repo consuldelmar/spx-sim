@@ -5,7 +5,17 @@ DAILY_BUDGET_EUR = 1000.0         # capital nuevo cada día
 BAR_SEC = 300                      # velas de 5 minutos
 LEVERAGE = 3.0                     # apalancamiento (3x como UPRO/SPXL; 5x = cambiar este número)
 MARGIN_STOP = 0.5                  # cierre forzoso si una operación pierde el 50 % del capital del día
-SLIPPAGE = 0.0001                  # 0,01 % por lado (spread + ejecución simulada)
+# Coste real de un CFD sobre el S&P 500 (sin comisión; se paga el spread):
+# XTB ~0,4–0,6 puntos, eToro ~1 punto por operación completa. Usamos 1 punto (prudente).
+# 1 punto del índice ≈ 0,10 $ en SPY → se paga 0,05 $ por SPY al entrar y otros 0,05 $ al salir.
+SPREAD_POINTS = 1.0
+HALF_SPREAD_SPY = SPREAD_POINTS / 20.0
+
+# --- Cómo aprende y decide (ajustado con validación walk-forward) ---
+LABEL_MODE = "barrier"   # "barrier": ¿toca antes +K·ATR o −K·ATR? · "dir": ¿sube o baja a 30 min?
+BARRIER_K = 1.5
+BARRIER_H = 12           # velas máximas para resolver la barrera (60 min)
+COST_EDGE_W = 1.0        # exige más ventaja cuando el coste pesa más frente a la volatilidad
 
 # Horario (minutos respecto a apertura/cierre de la sesión regular)
 NO_ENTRY_FIRST_MIN = 5             # no abrir en los primeros 5 min

@@ -56,9 +56,15 @@ def new_trader(usd, date, fx):
             "date": date, "fx": fx}
 
 
-def _fill(px, side, entering, slip=C.SLIPPAGE):
+def _fill(px, side, entering):
     adverse = side if entering else -side
-    return px * (1 + adverse * slip)
+    return px + adverse * C.HALF_SPREAD_SPY
+
+
+def required_edge(P, atr):
+    """Ventaja mínima: umbral aprendido + lo que se come el spread frente al movimiento típico."""
+    cost_atr = 2 * C.HALF_SPREAD_SPY / max(atr, 1e-9)
+    return P["thr"] + C.COST_EDGE_W * cost_atr / (2 * C.BARRIER_K)
 
 
 def _open(tr, side, price, t, atr, P, p_up, why):
@@ -144,7 +150,7 @@ def decide(tr, price, t, p_up, atr, P, can_enter, must_flat, why):
             return _close(tr, price, t, "cierre_dia", P)
         if pos["side"] * edge < -P["exit_thr"]:
             _close(tr, price, t, "señal_contraria", P)
-    if tr["pos"] is None and can_enter and t >= tr["cool_until"] and abs(edge) >= P["thr"]:
+    if tr["pos"] is None and can_enter and t >= tr["cool_until"] and abs(edge) >= required_edge(P, atr):
         _open(tr, 1 if edge > 0 else -1, price, t, atr, P, p_up, why)
 
 
@@ -194,26 +200,48 @@ class Engine:
         d = self.day
         return F.compute(self.s["daily"], ctx, day_start, price, t, d["open_t"], d["close_t"])
 
-    def _label(self, t, px, final=False):
+    def _record(self, smp, y):
+        d = self.day
+        ok = int((smp["p"] > 0.5) == bool(y))
+        conf = abs(smp["p"] - 0.5) >= self.P["thr"]
+        for st in (d["pred"], self.s["pred_total"]):
+            st["n"] += 1; st["ok"] += ok
+            if conf:
+                st["nc"] += 1; st["okc"] += ok
+        if self.learn:
+            self.model.update(smp["x"], y, C.ONLINE_LR)
+        d.setdefault("new_samples", []).append([[round(v, 4) for v in smp["x"]], y, d["date"]])
+
+    def _label(self, t, px, bar=None, final=False):
+        """Comprueba las predicciones pendientes y aprende de ellas."""
         d, keep = self.day, []
         for smp in d["pending"]:
             age = t - smp["t"]
-            if age >= C.HORIZON_BARS * C.BAR_SEC or (final and age >= 3 * C.BAR_SEC):
+            y = None
+            if C.LABEL_MODE == "barrier" and "up" in smp:
+                if bar is not None and bar["t"] >= smp["t"]:
+                    hu, hd = bar["h"] >= smp["up"], bar["l"] <= smp["dn"]
+                    if hu and hd:
+                        continue  # ambiguo: se descarta
+                    if hu or hd:
+                        self._record(smp, 1 if hu else 0)
+                        continue
+                if age >= C.BARRIER_H * C.BAR_SEC or (final and age >= 3 * C.BAR_SEC):
+                    ret = px / smp["px"] - 1
+                    if abs(ret) >= C.MIN_MOVE:
+                        y = 1 if ret > 0 else 0
+                elif not final:
+                    keep.append(smp)
+                    continue
+            elif age >= C.HORIZON_BARS * C.BAR_SEC or (final and age >= 3 * C.BAR_SEC):
                 ret = px / smp["px"] - 1
                 if abs(ret) >= C.MIN_MOVE:
                     y = 1 if ret > 0 else 0
-                    ok = int((smp["p"] > 0.5) == bool(y))
-                    conf = abs(smp["p"] - 0.5) >= self.P["thr"]
-                    for st in (d["pred"], self.s["pred_total"]):
-                        st["n"] += 1; st["ok"] += ok
-                        if conf:
-                            st["nc"] += 1; st["okc"] += ok
-                    if self.learn:
-                        self.model.update(smp["x"], y, C.ONLINE_LR)
-                    d.setdefault("new_samples", []).append(
-                        [[round(v, 4) for v in smp["x"]], y, d["date"]])
             elif not final:
                 keep.append(smp)
+                continue
+            if y is not None:
+                self._record(smp, y)
         d["pending"] = keep
 
     def on_bar(self, bar, ctx, day_start):
@@ -224,10 +252,14 @@ class Engine:
         d["bars"].append([bar["t"], round(bar["o"], 3), round(bar["h"], 3),
                           round(bar["l"], 3), round(bar["c"], 3)])
         t_end = bar["t"] + C.BAR_SEC
-        self._label(t_end, bar["c"])
+        self._label(t_end, bar["c"], bar=bar)
         x, atr = self._features(ctx, day_start, bar["c"], t_end)
         if x is not None:
-            d["pending"].append({"t": t_end, "x": x, "px": bar["c"], "p": self.model.p(x)})
+            smp = {"t": t_end, "x": x, "px": bar["c"], "p": self.model.p(x)}
+            if C.LABEL_MODE == "barrier":
+                smp["up"] = bar["c"] + C.BARRIER_K * atr
+                smp["dn"] = bar["c"] - C.BARRIER_K * atr
+            d["pending"].append(smp)
         return x, atr
 
     def decide(self, price, t, ctx, day_start, x=None, atr=None):

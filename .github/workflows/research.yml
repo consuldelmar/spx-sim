@@ -6,7 +6,7 @@ on:
         description: "Fecha inicial (AAAA-MM-DD)"
         default: "2025-06-01"
 permissions:
-  contents: read
+  contents: write
 jobs:
   fetch:
     runs-on: ubuntu-latest
@@ -17,8 +17,12 @@ jobs:
           ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
         run: python3 -m research.fetch ${{ inputs.start }}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: bars
-          path: bars.json.gz
-          retention-days: 1
+      - name: Publicar en una rama temporal (se borra tras descargarla)
+        run: |
+          git config user.name "spx-sim-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan research-data
+          git rm -rq --cached .
+          git add -f bars.json.gz
+          git commit -qm "datos de investigación"
+          git push -qf origin research-data

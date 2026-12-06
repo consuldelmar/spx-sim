@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 
 ET = ZoneInfo("America/New_York")
 CONTEXT = 100  # velas de días anteriores usadas para calentar indicadores
+ROUND_STEP = 5  # niveles redondos (5 $ en SPY ≈ 50 puntos del S&P; en el IBEX se usa 100)
 
 NAMES = [
     "vela_cuerpo", "vela_mecha_sup", "vela_mecha_inf", "vela_rango", "vela_cierre_pos",
@@ -107,7 +108,6 @@ def day_features(prev, day, daily, open_t, close_t):
     ag = al = None
     gains, losses = [], []
     trs, pdm, ndm = [], [], []
-    hist_prev = 0.0
     macd_hist = []
     out = []
     day_hi = day_lo = None
@@ -146,7 +146,6 @@ def day_features(prev, day, daily, open_t, close_t):
         trs.append(tr)
         macd_hist.append(hist)
         if i < n0:
-            hist_prev = hist
             continue
 
         # ----- vela de hoy -----
@@ -239,7 +238,7 @@ def day_features(prev, day, daily, open_t, close_t):
         x[37] = _t((c - y["h"]) / atr / 3)
         x[38] = _t((c - y["l"]) / atr / 3)
         x[39] = _t((c - y["c"]) / atr / 3)
-        rn = round(c / 5) * 5
+        rn = round(c / ROUND_STEP) * ROUND_STEP
         x[40] = _t((c - rn) / atr)
         today = bars[n0:i + 1]
         x[41] = min(sum(1 for z in today[:-1] if day_hi - z["h"] <= 0.25 * atr and z["h"] < day_hi), 3) / 3
@@ -291,5 +290,4 @@ def day_features(prev, day, daily, open_t, close_t):
         x[70] = _t(math.log(atr * math.sqrt(78) / atrd))
         x[71] = _t(2 * (c - day_open) / atrd)
         out.append((x, atr))
-        hist_prev = hist
     return out

@@ -8,7 +8,8 @@ import numpy as np
 def params_from(args):
     p = dict(objective="binary", learning_rate=0.03, num_leaves=15, min_data_in_leaf=300,
              feature_fraction=0.7, bagging_fraction=0.8, bagging_freq=1, lambda_l2=5.0,
-             n_estimators=300, verbose=-1, seed=7, model="lgbm", window_years=0, start="2021-07")
+             n_estimators=300, verbose=-1, seed=7, model="lgbm", window_years=0, start="2021-07",
+             every=1, num_threads=1)
     for a in args:
         k, v = a.split("=", 1)
         old = p.get(k)
@@ -23,7 +24,7 @@ def fit_predict(Xtr, ytr, Xte, p):
         m.fit(Xtr, ytr)
         return m.predict_proba(Xte)[:, 1], m
     import lightgbm as lgb
-    kw = {k: v for k, v in p.items() if k not in ("model", "window_years", "start", "n_estimators")}
+    kw = {k: v for k, v in p.items() if k not in ("model", "window_years", "start", "n_estimators", "every")}
     m = lgb.LGBMClassifier(n_estimators=p["n_estimators"], **kw)
     m.fit(Xtr, ytr)
     return m.predict_proba(Xte)[:, 1], m
@@ -38,15 +39,17 @@ def main():
     months = sorted(set(month))
     prob = np.full(len(X), np.nan)
     t0 = time.time()
-    for m in months:
-        if m < p["start"]:
-            continue
+    todo = [m for m in months if m >= p["start"]]
+    for k in range(0, len(todo), p["every"]):
+        m = todo[k]
+        block = todo[k:k + p["every"]]
         tr = (month < m) & (Y >= 0)
         if p["window_years"]:
             y0 = f"{int(m[:4]) - p['window_years']}{m[4:]}"
             tr &= month >= y0
-        te = month == m
+        te = np.isin(month, block)
         prob[te], _ = fit_predict(X[tr], Y[tr], X[te], p)
+        print(m, round(time.time() - t0), flush=True)
     np.savez_compressed(out, prob=prob, params=str(p))
     print(out, "seg", round(time.time() - t0))
 

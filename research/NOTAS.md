@@ -65,3 +65,43 @@ Backtest walk-forward completo con aprendizaje online y búsqueda nocturna (`res
 - Las mejoras reducen mucho las pérdidas (−1.360 € frente a −3.501 €), pero el modo conservador **no es rentable a largo plazo**. Solo 2026 sale positivo.
 - La validación de 15 meses quedó dentro de un régimen favorable y fue engañosa.
 - La reversión de cierre solo funcionó en 2025–2026: era un efecto de ese periodo, no algo duradero.
+
+## 2026-12-06 · IBEX 35 con información de Asia y EE. UU.
+
+**Datos:**
+
+- Dukascopy (CFD Spain 35, que sigue al IBEX al contado con una correlación de 0,93 en velas de 5 min): velas de 5 min de 2018 a 2026, 2.284 sesiones.
+- DAX y S&P 500 en velas de 5 min; Japón y Hong Kong en velas de 1 h.
+- Yahoo, datos diarios: KOSPI, Nikkei, S&P 500 y VIX.
+- Coste: spread de 5 puntos por operación completa (XTB SPA35; Plus500 ~13).
+
+**Validación:** walk-forward con reentreno mensual o trimestral. Se eligió en el periodo de desarrollo (2019–2023) y se comprobó en el de prueba (2024 – dic 2026). Siempre 1.000 €/día.
+
+**1. Modelos diarios** (apertura → cierre, con 23 variables previas a la apertura):
+
+- Variables: movimiento nocturno del S&P 500 (tarde y madrugada), DAX, Japón y Hong Kong hasta las 8:00, KOSPI y Nikkei del día, gap, premercado del IBEX, VIX, tendencia y día de la semana.
+- Las correlaciones con el resultado de la sesión son pequeñas y **cambian de signo** según el periodo: 2018–21 positivas (el gap continúa), 2022–23 negativas (se revierte), 2024–26 ligeramente negativas.
+- Logística, LightGBM, ExtraTrees, RandomForest y su media: en desarrollo, acierto del 50–51,5 % y todos pierden (−600 a −2.200 €, 3x).
+- En prueba ganan (54–58 %), pero "siempre largo" también ganó +1.008 € (IBEX alcista en 2024–26): aprenden el sesgo del mercado, no una ventaja.
+
+**2. Modelo intradía** (5 min, 107 variables: 72 de patrones, 12 de mercados cruzados y 23 previas a la apertura):
+
+- Objetivos: ±1,5 ATR en 1 h y ±3 ATR en 2 h.
+- AUC en desarrollo: 0,500–0,507 (sin capacidad de predicción). En prueba: 0,517 a 2 h, una señal mínima.
+- El spread pesa demasiado: la mejor configuración del desarrollo (LightGBM a 2 h, umbral 0,08, adaptativo) ganó +340 € en 5 años con 0,12 operaciones al día, y en prueba **no hizo ninguna operación**.
+- La regla de "aprender de los errores" (exigir más ventaja tras una mala racha de 20 operaciones) reduce siempre las pérdidas de las configuraciones que pierden, pero no crea ventaja.
+
+**3. Reglas clásicas** (una operación al día; todas pierden en ambos periodos):
+
+| Regla | Desarrollo | Prueba |
+|---|---|---|
+| Ruptura del rango de apertura (30 min) | −2.018 € | −596 € |
+| Ruptura del rango de apertura con stop a mitad | −1.453 € | −339 € |
+| Cerrar el gap | −733 € | −286 € |
+| Seguir el gap | −854 € | −231 € |
+| Seguir a EE. UU. a las 15:45 | −619 € | −440 € |
+| Ir contra EE. UU. a las 15:45 | −3.829 € | −1.145 € |
+
+- Seguir a EE. UU. a las 15:45 tiene un pequeño beneficio bruto, pero el spread se lo come.
+
+**Conclusión:** con datos públicos de precios, mercados nocturnos y patrones, no hay en el IBEX una ventaja intradía que supere el spread de un CFD. El apalancamiento (3x o 5x) solo multiplica el resultado. Es la misma conclusión que con el SPY.

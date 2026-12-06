@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Entrenar con los últimos ~70 días
         env:
           ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}

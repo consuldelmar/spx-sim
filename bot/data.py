@@ -84,7 +84,8 @@ class Alpaca:
         raise RuntimeError(
             "Alpaca rechaza las claves (401). Revisa que ALPACA_KEY_ID sea el 'API Key ID' (empieza por PK "
             "si es de paper trading) y ALPACA_SECRET_KEY el 'Secret Key', sin espacios, y que no se hayan "
-            f"regenerado después. Diagnóstico: {data_ok}. Detalle: {errs}")
+            f"regenerado después. Diagnóstico: {data_ok}. Key ID: {len(self.key)} caracteres, empieza por "
+            f"'{self.key[:2]}'; Secret: {len(self.secret)} caracteres. Detalle: {errs}")
 
     def clock(self):
         c = self._trade("/clock")

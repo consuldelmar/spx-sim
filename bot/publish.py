@@ -41,7 +41,7 @@ def model(state, now):
         "samples": len(state.get("samples", [])), "warmup": state.get("warmup_info"),
         "eod_hist": state.get("eod_hist", [])[-60:],
         "config": {"budget_eur": C.DAILY_BUDGET_EUR, "leverage": C.LEVERAGE, "spread_points": C.SPREAD_POINTS, "label_mode": C.LABEL_MODE,
-                   "search_days": C.SEARCH_DAYS, "eod_active": None},
+                   "search_days": C.SEARCH_DAYS},
     }
     write_json(os.path.join(DATA_DIR, "model.json"), out)
 

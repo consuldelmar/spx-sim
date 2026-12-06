@@ -81,9 +81,7 @@ def warmup(client, now):
         summ, trades = replay_day(state, bars, d, fx_for(fxs, d), close_map[d])
         state["daily"] = [x for x in daily_all if x["date"] <= d][-80:]
         if k >= 4:
-            lo_day = dates[max(0, dates.index(d) - C.SEARCH_DAYS - 1)]
-            lo = next(i for i, b in enumerate(bars) if et_date(b["t"]) >= lo_day)
-            rec = learn_nightly(state, bars[lo:end_idx[d]], close_map, d, tag="calentamiento")
+            rec = learn_nightly(state, d, tag="calentamiento")
             if rec:
                 summ["learned"] = {"obj_before": rec["obj_before"], "obj_best": rec["obj_best"]}
         summ["params_next"] = dict(state["params"])
@@ -213,18 +211,7 @@ def nightly():
         settle(state, client, now)
     day = state.get("day")
     if day and day["settled"] and state.get("last_nightly") != day["date"]:
-        bars = [b for b in client.bars(_dt(now) - timedelta(days=35), _dt(now))
-                if et_date(b["t"]) <= day["date"]]
-        try:
-            close_map = client.calendar((_dt(now) - timedelta(days=40)).date().isoformat(), today)
-        except Exception:  # noqa: BLE001
-            close_map = {}
-        groups = {}
-        for b in bars:
-            groups.setdefault(et_date(b["t"]), []).append(b)
-        for dd, bl in groups.items():
-            close_map.setdefault(dd, default_close(bl))
-        rec = learn_nightly(state, bars, close_map, day["date"])
+        rec = learn_nightly(state, day["date"])
         state["last_nightly"] = day["date"]
         if rec:
             log(f"Aprendizaje: objetivo {rec['obj_before']} → mejor {rec['obj_best']}; "

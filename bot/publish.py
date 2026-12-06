@@ -25,8 +25,8 @@ def live(state, now, market_open):
                 "side": "long" if pos["side"] > 0 else "short", "entry": round(pos["entry"], 4),
                 "entry_t": pos["entry_t"], "stop": round(pos["stop"], 4), "tp": round(pos["tp"], 4),
                 "p_up": pos["p_up"], "why": pos["why"], "trailed": pos["trailed"],
-                "unreal_eur": round((eq - tr["cash"]) / d["fx"], 4)},
-            "last": d.get("last"),
+                "unreal_eur": round((eq - tr["cash"]) / d["fx"], 4), "strategy": pos.get("strategy", "intradia")},
+            "last": d.get("last"), "eod": d.get("eod"),
             "pred": d["pred"],
         }
     write_json(os.path.join(DATA_DIR, "live.json"), out)
@@ -39,8 +39,9 @@ def model(state, now):
         "updates": m.get("n", 0), "params": state["params"], "defaults": C.DEFAULT_PARAMS,
         "history": state.get("params_history", [])[-250:], "pred_total": state.get("pred_total"),
         "samples": len(state.get("samples", [])), "warmup": state.get("warmup_info"),
+        "eod_hist": state.get("eod_hist", [])[-60:],
         "config": {"budget_eur": C.DAILY_BUDGET_EUR, "leverage": C.LEVERAGE, "spread_points": C.SPREAD_POINTS, "label_mode": C.LABEL_MODE,
-                   "horizon_min": C.HORIZON_BARS * 5, "search_days": C.SEARCH_DAYS},
+                   "search_days": C.SEARCH_DAYS, "eod_active": None},
     }
     write_json(os.path.join(DATA_DIR, "model.json"), out)
 

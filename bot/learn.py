@@ -9,9 +9,7 @@
 import random
 
 from . import config as C
-from . import features as F
 from .engine import Model, new_trader, check_bar, decide, _close, time_flags
-from .data import et_date
 
 
 def retrain(state, seed=0):
@@ -34,31 +32,20 @@ def retrain(state, seed=0):
     return len(samples)
 
 
-def precompute(bars_all, daily_all, dates, close_map, model):
-    """Para cada día: velas + probabilidad del modelo y ATR al cierre de cada vela."""
-    by_day = {}
-    for i, b in enumerate(bars_all):
-        by_day.setdefault(et_date(b["t"]), []).append(i)
+def precompute(phist):
+    """Días recientes con la predicción que el modelo hizo EN SU MOMENTO (sin mirar el futuro).
+
+    Así la prueba y error de parámetros no se engaña con un modelo que ya ha visto esos días.
+    """
     out = []
-    for d in dates:
-        ids = by_day.get(d)
-        daily = [x for x in daily_all if x["date"] < d][-60:]
-        if not ids or len(daily) < 3:
-            continue
-        start = ids[0]
-        open_t = bars_all[start]["t"]
-        close_t = close_map[d]
+    for day in phist:
         items = []
-        for i in ids:
-            lo = min(start, i + 1 - F.WIN)
-            lo = max(lo, 0)
-            ctx = bars_all[lo:i + 1]
-            b = bars_all[i]
-            t_end = b["t"] + C.BAR_SEC
-            x, atr = F.compute(daily, ctx, start - lo, b["c"], t_end, open_t, close_t)
-            can, flat = time_flags(t_end, open_t, close_t)
-            items.append((b, t_end, model.p(x) if x else 0.5, atr or 0.0, can and x is not None, flat))
-        out.append({"date": d, "items": items})
+        for t, o, h, l, c, p, atr in day["items"]:
+            t_end = t + C.BAR_SEC
+            can, flat = time_flags(t_end, day["open_t"], day["close_t"])
+            items.append(({"t": t, "o": o, "h": h, "l": l, "c": c}, t_end, p, atr, can, flat))
+        if items:
+            out.append({"date": day["date"], "items": items})
     return out
 
 
@@ -125,17 +112,12 @@ def smooth(P, best, a=C.PARAM_SMOOTHING):
     return new
 
 
-def nightly(state, bars_all, close_map, label, tag="vivo"):
-    """Ejecuta el ciclo de aprendizaje con las velas disponibles hasta hoy."""
+def nightly(state, label, tag="vivo"):
+    """Reentrena el modelo y ajusta parámetros por prueba y error con los últimos días."""
     n = retrain(state, seed=sum(map(ord, label)))
-    model = Model(state["model"])
-    daily_all = state["daily"]
-    dates = sorted({et_date(b["t"]) for b in bars_all})
-    dates = [d for d in dates if d in close_map and any(x["date"] < d for x in daily_all)]
-    dates = dates[-C.SEARCH_DAYS:]
-    if len(dates) < 3:
+    pre = precompute(state.get("phist", [])[-C.SEARCH_DAYS:])
+    if len(pre) < 3:
         return None
-    pre = precompute(bars_all, daily_all, dates, close_map, model)
     cur, best, ncand = search(pre, state["params"], seed=sum(map(ord, label)))
     old = dict(state["params"])
     state["params"] = smooth(old, best[1])

@@ -40,16 +40,20 @@ def load_state():
     core["day"] = read_json(_p(STATE_DIR, "day.json"), None)
     core["daily"] = read_json(_p(STATE_DIR, "daily.json"), [])
     core["params_history"] = read_json(_p(STATE_DIR, "history.json"), [])
+    core["phist"] = read_json(_p(STATE_DIR, "phist.json"), [])
     return core
 
 
 def save_state(state):
-    split = ("samples", "day", "_samples_dirty", "daily", "params_history")
+    split = ("samples", "day", "_samples_dirty", "daily", "params_history", "phist", "_phist_dirty")
     core = {k: v for k, v in state.items() if k not in split}
     write_json(_p(STATE_DIR, "core.json"), core, compact=False)
     write_json(_p(STATE_DIR, "day.json"), state.get("day"))
     write_json(_p(STATE_DIR, "daily.json"), state.get("daily", []))
     write_json(_p(STATE_DIR, "history.json"), state.get("params_history", []))
+    if state.get("_phist_dirty") or not os.path.exists(_p(STATE_DIR, "phist.json")):
+        write_json(_p(STATE_DIR, "phist.json"), state.get("phist", []))
+        state["_phist_dirty"] = False
     if state.get("_samples_dirty") or not os.path.exists(_p(STATE_DIR, "samples.json")):
         write_json(_p(STATE_DIR, "samples.json"), state.get("samples", []))
         state["_samples_dirty"] = False

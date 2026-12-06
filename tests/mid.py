@@ -1,4 +1,4 @@
-import random, sys
+import sys
 from datetime import datetime
 sys.path.insert(0, ".")
 import os; os.environ.setdefault("SPX_SIM_ROOT", "/tmp/spx-sim-test")

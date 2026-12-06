@@ -24,6 +24,7 @@ LABELS = {
     "vs_rango_ayer": "Precio vs máx/mín de ayer",
     "hora_dia": "Momento de la sesión",
     "empuje_volumen": "Volumen anómalo × dirección",
+    "reversion_cierre": "Reversión de final de sesión",
 }
 N = len(NAMES)
 WIN = 60  # velas usadas para indicadores intradía

@@ -6,13 +6,30 @@ Simulación **sin dinero real** de un agente que opera SPY (el ETF que replica e
 
 ## Cómo funciona
 
+Dos estrategias sobre el mismo capital diario (1.000 €, apalancamiento 3x):
+
+1. **Intradía (9:35–15:40 NY).** Un modelo online estima la probabilidad de que SPY toque antes +1,5·ATR que −1,5·ATR (ATR de velas de 5 min) en la próxima hora. Solo entra si la ventaja supera el umbral aprendido más el peso del spread frente a la volatilidad. Stop loss, take profit y stop dinámico; cierra a las 15:40.
+2. **Reversión de final de sesión (15:40–16:00 NY).** Va contra el movimiento del día hasta el cierre. Se sigue en la sombra a diario y solo se usa si sus últimos 40 días suman positivo.
+
 | Proceso | Cuándo | Qué hace |
 |---|---|---|
-| `tick.yml` | cada 5 min, lunes a viernes, 15:30–22:00 (Madrid) | Lee precio y velas de 5 min (Alpaca, IEX), calcula 13 señales, estima P(sube en 30 min), abre/cierra posiciones con stop loss, take profit y stop dinámico, y aprende de cada predicción comprobada. |
-| `nightly.yml` | 23:40 (Madrid), días laborables | Liquida el día, reentrena el modelo con toda la memoria y prueba ~250 combinaciones de parámetros sobre los últimos 15 días. Mueve los parámetros un 40 % hacia la mejor. |
-| `warmup.yml` | manual (y automático la primera vez) | Repasa ~70 días reales de historia como si los viviera, para que el agente empiece con experiencia. |
+| `tick.yml` | cada 5 min, lunes a viernes, 15:30–22:00 (Madrid) | Lee precio y velas (Alpaca, IEX), decide, gestiona stops y aprende de cada predicción resuelta. |
+| `nightly.yml` | 23:40 (Madrid), días laborables | Liquida el día, reentrena el modelo y prueba ~250 combinaciones de parámetros sobre los últimos 15 días **con las predicciones que el modelo hizo en su momento**; mueve los parámetros un 40 % hacia la mejor. |
+| `warmup.yml` | manual | Repasa ~1 año de historia real como si lo viviera. |
+| `research.yml` | manual | Descarga datos para investigación (rama temporal) o la borra. |
 
-Reglas de la simulación: capital de 1.000 € por día convertido a USD al cambio del BCE, apalancamiento 3x (`LEVERAGE` en `bot/config.py`) con cierre forzoso si una operación pierde el 50 % del capital, sin posiciones de un día para otro (cierre a falta de 10 min), sin entradas los primeros 5 ni los últimos 15 minutos, coste del 0,01 % por lado. Si dentro de una vela se tocan el stop y el objetivo, se asume lo peor.
+Costes: spread de un CFD del S&P 500, 1 punto por operación completa (eToro ~1; XTB ~0,4–0,6), sin comisión ni financiación nocturna (no se mantiene de un día a otro). Si en una vela se tocan stop y objetivo, se asume lo peor.
+
+## Validación (6/12/2026)
+
+Backtest walk-forward con 15 meses de datos reales (aprendizaje online y búsqueda nocturna cada día). Diseño elegido en el periodo de desarrollo (oct 2025 – jun 2026) y comprobado en el de prueba (jul – dic 2026). 1.000 €/día, 3x, spread de 1 punto:
+
+| Versión | Desarrollo (187 días) | Prueba (110 días) |
+|---|---|---|
+| Original (dirección a 30 min, sin filtro de coste) | −690 € | −113 € |
+| Actual | +2 € | +263 € |
+
+Detalles y scripts en `research/`.
 
 ## Estructura
 
@@ -28,6 +45,7 @@ bot/
 docs/           web (GitHub Pages) y docs/data/*.json
 state/          memoria del agente (modelo, parámetros, ejemplos, día en curso)
 tests/          datos sintéticos para probar sin conexión
+research/       backtest walk-forward e informe por ventanas
 ```
 
 ## Configuración necesaria

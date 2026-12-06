@@ -19,8 +19,15 @@ COST_EDGE_W = 1.0        # exige más ventaja cuando el coste pesa más frente a
 
 # Horario (minutos respecto a apertura/cierre de la sesión regular)
 NO_ENTRY_FIRST_MIN = 5             # no abrir en los primeros 5 min
-NO_ENTRY_LAST_MIN = 15             # no abrir en los últimos 15 min
-FLATTEN_LAST_MIN = 10              # cerrar todo a falta de 10 min
+NO_ENTRY_LAST_MIN = 25             # la estrategia intradía no abre en los últimos 25 min
+FLATTEN_LAST_MIN = 20              # y cierra a falta de 20 min (15:40 en Nueva York)
+
+# Estrategia 2: reversión de final de sesión (validada con 15 meses de datos)
+EOD_ENABLED = True
+EOD_START_MIN = 20                 # entra a falta de 20 min (15:40 NY / 21:40 Madrid)…
+EOD_LAST_MIN = 4                   # …si el agente se ejecuta antes de que falten 4 min
+EOD_WINDOW = 40                    # se usa si sus últimos 40 días (en la sombra) suman positivo
+EOD_MIN_DAYS = 20
 
 # Aprendizaje del modelo de dirección
 HORIZON_BARS = 6                   # predice la dirección a 30 minutos vista
@@ -51,5 +58,5 @@ DEFAULT_PARAMS = {
     "cooldown": 1,      # velas de espera tras cerrar
 }
 
-WARMUP_TRADING_DAYS = 70           # días históricos para el calentamiento
+WARMUP_TRADING_DAYS = 250          # ~1 año de historia para el calentamiento
 WARMUP_CONTEXT_DAYS = 25           # días previos sólo para indicadores diarios

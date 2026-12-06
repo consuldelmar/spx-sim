@@ -107,8 +107,8 @@ footer{max-width:1100px;margin:0 auto;padding:10px 16px 30px;color:var(--ink2);f
     <div class="chart" id="cPriceW"><canvas id="cPrice"></canvas></div>
   </div>
   <div class="card">
-    <h2>Lo que piensa el agente: probabilidad de que suba en 30 min</h2>
-    <p class="note">Por encima de la banda abre largo; por debajo, corto; dentro, espera.</p>
+    <h2>Lo que piensa el agente: probabilidad de que suba antes de que baje (próxima hora)</h2>
+    <p class="note">La banda es el umbral aprendido; además exige cubrir el spread, así que con poca volatilidad hace falta algo más. Por encima: largo; por debajo: corto.</p>
     <div class="chart sm"><canvas id="cProb"></canvas></div>
   </div>
   <div class="card">
@@ -177,6 +177,7 @@ footer{max-width:1100px;margin:0 auto;padding:10px 16px 30px;color:var(--ink2);f
   <div class="grid2">
     <div class="card"><h2>Por qué se cierran</h2><div class="scroll" id="reasons"></div></div>
     <div class="card"><h2>Largos frente a cortos</h2><div class="scroll" id="sides"></div></div>
+    <div class="card"><h2>Por estrategia</h2><div class="scroll" id="strats"></div></div>
   </div>
   <div class="card">
     <h2>Últimas operaciones</h2>
@@ -188,17 +189,12 @@ footer{max-width:1100px;margin:0 auto;padding:10px 16px 30px;color:var(--ink2);f
 <section id="info">
   <div class="card">
     <h2>Cómo funciona</h2>
-    <p>Cada 5 minutos, mientras Wall Street está abierto (15:30–22:00 hora de Madrid), un proceso automático en GitHub:</p>
-    <ol>
-      <li>Descarga el precio de SPY y sus velas de 5 minutos (Alpaca, datos IEX en tiempo real).</li>
-      <li>Calcula 13 señales: tendencia de los últimos días, apertura frente al cierre anterior, máximos y mínimos de ayer y de hoy, VWAP, medias, RSI, impulso, volumen y hora de la sesión.</li>
-      <li>Un modelo estima la probabilidad de que el precio suba en los próximos 30 minutos.</li>
-      <li>Si la ventaja supera el umbral, abre largo o corto con todo el capital del día multiplicado por el apalancamiento, con stop loss, take profit y stop dinámico. Cierra si la señal se gira o a falta de 10 minutos para el cierre.</li>
-      <li>Entre ejecuciones revisa las velas por si se tocó el stop o el objetivo (si se tocan ambos, asume lo peor).</li>
-    </ol>
-    <p><b>Aprendizaje.</b> Cada predicción se comprueba 30 minutos después y corrige los pesos del modelo al momento. Cada noche se reentrena con toda la memoria (lo reciente pesa más) y prueba ~250 combinaciones de stop, take profit, umbral y stop dinámico sobre los últimos 15 días; los parámetros se mueven solo un 40 % hacia la mejor combinación para no sobreajustarse al ruido.</p>
-    <p><b>Calentamiento.</b> Antes del primer día en vivo, el agente repasó ~70 días de historia real como si los viviera, aprendiendo igual que lo hará en vivo. Esos resultados se muestran aparte.</p>
-    <p><b>Supuestos.</b> 1.000 € nuevos cada día (convertidos a dólares al cambio del BCE), con apalancamiento <span class="levtxt">3x</span> (cada operación mueve el triple del capital, como los fondos UPRO o SPXL; si una operación perdiera el 50 % del capital se cerraría a la fuerza), sin posiciones de un día para otro, coste simulado del 0,01 % por operación y lado. El S&amp;P 500 no se puede comprar directamente: SPY es el fondo que lo replica.</p>
+    <p>Cada 5 minutos, mientras Wall Street está abierto (15:30–22:00 hora de Madrid), un proceso automático en GitHub descarga el precio de SPY y sus velas de 5 minutos (Alpaca, datos IEX en tiempo real) y aplica dos estrategias:</p>
+    <p><b>1. Intradía (15:35–21:40).</b> Calcula 13 señales (tendencia de los últimos días, apertura frente al cierre anterior, máximos y mínimos de ayer y de hoy, VWAP, medias, RSI, impulso, volumen y hora) y un modelo estima la probabilidad de que el precio toque antes un objetivo arriba que uno abajo (±1,5 veces el movimiento típico de 5 min) en la próxima hora. Solo entra si esa ventaja supera el umbral aprendido <i>más</i> lo que se comería el spread, así que cuando el mercado se mueve poco opera menos. Cada operación lleva stop loss, take profit y stop dinámico; cierra si la señal se gira y siempre a las 21:40.</p>
+    <p><b>2. Reversión de final de sesión (21:40–22:00).</b> Apuesta contra el movimiento del día durante los últimos 20 minutos y cierra al cierre. En 15 meses de datos, el último tramo fue en contra del día más veces de las que fue a favor, tanto en el periodo usado para diseñar como en el de prueba. El agente la sigue en la sombra todos los días y solo la usa si sus últimos 40 días suman positivo.</p>
+    <p><b>Aprendizaje.</b> Cada predicción se comprueba cuando se resuelve y corrige el modelo al momento. Cada noche se reentrena con toda la memoria (lo reciente pesa más) y prueba ~250 combinaciones de stop, take profit, umbral y stop dinámico sobre los últimos 15 días, usando las predicciones que el modelo hizo <i>en su momento</i> (no las de un modelo que ya ha visto esos días, que engañarían). Los parámetros se mueven solo un 40 % hacia la mejor combinación.</p>
+    <p><b>Calentamiento.</b> Antes del primer día en vivo, el agente repasó ~1 año de historia real como si lo viviera, aprendiendo igual que lo hará en vivo. Esos resultados se muestran aparte.</p>
+    <p><b>Supuestos.</b> 1.000 € nuevos cada día (convertidos a dólares al cambio del BCE), apalancamiento <span class="levtxt">3x</span> (como un CFD sobre el S&amp;P 500 o los fondos UPRO/SPXL; cierre forzoso si una operación perdiera el 50 % del capital), sin posiciones de un día para otro. Coste: el spread de un CFD del S&amp;P 500, <span id="spreadtxt">1 punto</span> por operación completa (eToro ~1 punto; XTB ~0,4–0,6), sin comisiones ni financiación nocturna porque no se mantiene de un día a otro. Si dentro de una vela se tocan el stop y el objetivo, se asume lo peor.</p>
     <p class="note">Es una simulación con fines de prueba. Resultados pasados o simulados no garantizan resultados futuros.</p>
   </div>
 </section>
@@ -216,6 +212,7 @@ const eur = (v,d=2)=> v==null?'—':(v>0?'+':'')+nf(v,d)+' €';
 const pct = (v,d=1)=> v==null||isNaN(v)?'—':nf(v,d)+' %';
 const cls = v => v>0?'up':(v<0?'down':'');
 const dLabel = s => { const [y,m,d]=s.split('-'); return `${d}/${m}`; };
+const STRAT = {intradia:'Intradía', cierre:'Reversión de cierre'};
 const REASON = {stop_loss:'Stop loss',stop_dinamico:'Stop dinámico',take_profit:'Take profit','señal_contraria':'Señal contraria',cierre_dia:'Cierre del día'};
 const BUDGET = () => D.model?.config?.budget_eur || 1000;
 const LEV = () => D.model?.config?.leverage || 3;
@@ -269,12 +266,13 @@ function renderToday(){
   let h = '';
   if(p){
     h += `<div class="pos">
-      <div>Posición<b>${p.side==='long'?'▲ Largo':'▼ Corto'}</b></div>
+      <div>Posición<b>${p.side==='long'?'▲ Largo':'▼ Corto'}</b><span class="sub">${p.strategy==='cierre'?'reversión de cierre':'intradía'}</span></div>
       <div>Entrada<b>${nf(p.entry)} $</b><span class="sub">${fT.format(new Date(p.entry_t*1000))}</span></div>
       <div>Stop${p.trailed?' (dinámico)':''}<b>${nf(p.stop)} $</b></div>
       <div>Take profit<b>${nf(p.tp)} $</b></div>
       <div>Latente<b class="${cls(p.unreal_eur)}">${eur(p.unreal_eur)}</b></div></div>`;
   } else if(!d.settled){ h += `<div class="pos"><div>Posición<b>Sin posición</b></div></div>`; }
+  if(d.eod){ const e=d.eod; h += `<div class="why"><span>Reversión de cierre: ${!e.side?'día plano, sin operar':(e.active?(e.side>0?'▲ largo':'▼ corto')+' desde '+fT.format(new Date(e.t*1000)):'en la sombra (desactivada por resultados recientes)')}</span></div>`; }
   if(last && !d.settled){
     h += `<div class="why"><span>P(sube) ${nf(last.p_up*100,1)} %</span>` +
       last.why.map(([n,v])=>`<span>${v>0?'↑':'↓'} ${D.model?.labels?.[n]||n}</span>`).join('') + `</div>`;
@@ -320,7 +318,7 @@ function renderToday(){
 function tradeTable(tr, withDate){
   if(!tr.length) return '';
   return `<table><tr>${withDate?'<th>Día</th>':''}<th>Tipo</th><th class="n">Resultado</th><th>Motivo de cierre</th><th>Entrada</th><th>Salida</th><th class="n">Precio entrada</th><th class="n">Precio salida</th><th>Por qué entró</th></tr>` +
-    tr.map(t=>`<tr>${withDate?`<td>${dLabel(t.date)}</td>`:''}<td>${t.side==='long'?'▲ Largo':'▼ Corto'}</td>
+    tr.map(t=>`<tr>${withDate?`<td>${dLabel(t.date)}</td>`:''}<td>${t.side==='long'?'▲ Largo':'▼ Corto'}${t.strategy==='cierre'?' <span class="pill">cierre</span>':''}</td>
       <td class="n ${cls(t.pnl_eur)}">${eur(t.pnl_eur)}</td><td>${REASON[t.reason]||t.reason}</td>
       <td>${fT.format(new Date(t.entry_t*1000))}</td><td>${fT.format(new Date(t.exit_t*1000))}</td>
       <td class="n">${nf(t.entry)}</td><td class="n">${nf(t.exit)}</td>
@@ -356,6 +354,8 @@ function renderResults(){
     tile('Comprar y mantener', eur(s.bh), `el agente gana ${pct(s.beat,0)} de los días`, cls(s.bh)),
     tile('Ganancia media / pérdida media', `${nf(s.aw)} / ${nf(s.al)}`, 'en € por operación'),
     tile('Factor de beneficio', nf(s.pf), 'ganado ÷ perdido (>1 es bueno)'),
+    tile('Estrategia intradía', eur(days.reduce((a,d)=>a+(d.pnl_intradia??d.pnl_eur),0)), 'suma de sus operaciones', cls(days.reduce((a,d)=>a+(d.pnl_intradia??d.pnl_eur),0))),
+    tile('Reversión de cierre', eur(days.reduce((a,d)=>a+(d.pnl_cierre||0),0)), `${days.filter(d=>d.eod&&d.eod.active&&d.eod.side).length} días usada`, cls(days.reduce((a,d)=>a+(d.pnl_cierre||0),0))),
     tile('Mejor día', eur(s.best?.pnl_eur), s.best?dLabel(s.best.date):'', cls(s.best?.pnl_eur)),
     tile('Peor día', eur(s.worst?.pnl_eur), s.worst?dLabel(s.worst.date):'', cls(s.worst?.pnl_eur)),
     tile('Caída máxima', s.dd>0.005? eur(-s.dd) : '0,00 €', 'desde el máximo acumulado'),
@@ -428,6 +428,7 @@ function renderOps(){
       return `<tr><td>${REASON[k]||(k==='long'?'▲ Largos':k==='short'?'▼ Cortos':k)}</td><td class="n">${v.length}</td><td class="n">${pct(100*v.filter(t=>t.pnl_eur>0).length/v.length,0)}</td><td class="n ${cls(s)}">${eur(s)}</td><td class="n ${cls(s)}">${eur(s/v.length,3)}</td></tr>`;}).join('')+'</table>';
   $('#reasons').innerHTML = tr.length? tbl(grp(t=>t.reason),'Motivo') : '<div class="empty">Sin operaciones.</div>';
   $('#sides').innerHTML = tr.length? tbl(grp(t=>t.side),'Lado') : '';
+  $('#strats').innerHTML = tr.length? tbl(grp(t=>STRAT[t.strategy||'intradia']),'Estrategia') : '';
   $('#opsTable').innerHTML = tradeTable(tr.slice(-150).reverse(), true) || '<div class="empty">Sin operaciones.</div>';
 }
 
@@ -436,7 +437,8 @@ function render(){
   const vis = document.querySelector('section.on').id;
   renderToday(); renderResults(); renderLearning(); renderOps();
   document.querySelectorAll('.levtxt').forEach(e=>e.textContent=nf(LEV(),0)+'x');
-  $('#foot').textContent = D.model? `Modelo actualizado ${fDT.format(new Date(D.model.updated*1000))} · coste simulado ${nf(D.model.config.slippage*100,2)} % por lado · horizonte de predicción ${D.model.config.horizon_min} min` : '';
+  if(D.model?.config?.spread_points!=null) $('#spreadtxt').textContent = nf(D.model.config.spread_points,1).replace(',0','')+' punto'+(D.model.config.spread_points==1?'':'s');
+  $('#foot').textContent = D.model? `Modelo actualizado ${fDT.format(new Date(D.model.updated*1000))} · spread simulado ${nf(D.model.config.spread_points,1)} punto(s) del S&P 500 por operación · apalancamiento ${nf(LEV(),0)}x` : '';
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));

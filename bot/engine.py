@@ -67,15 +67,19 @@ def required_edge(P, atr):
     return P["thr"] + C.COST_EDGE_W * cost_atr / (2 * C.BARRIER_K)
 
 
-def _open(tr, side, price, t, atr, P, p_up, why):
+def _open(tr, side, price, t, atr, P, p_up, why, strategy="intradia"):
     fill = _fill(price, side, True)
     qty = tr["cash"] * C.LEVERAGE / fill
-    stop = fill - side * P["sl_atr"] * atr
     liq = fill * (1 - side * C.MARGIN_STOP / C.LEVERAGE)   # nunca perder más del 50 % del capital
-    stop = max(stop, liq) if side > 0 else min(stop, liq)
+    if strategy == "intradia":
+        stop = fill - side * P["sl_atr"] * atr
+        stop = max(stop, liq) if side > 0 else min(stop, liq)
+        tp = fill + side * P["tp_atr"] * atr
+    else:  # reversión de cierre: se mantiene hasta el cierre (solo el stop de margen)
+        stop, tp = liq, fill * (1 + side * 0.5)
     tr["pos"] = {
-        "side": side, "qty": qty, "entry": fill, "entry_t": t, "atr": atr,
-        "stop": stop, "tp": fill + side * P["tp_atr"] * atr, "lev": C.LEVERAGE,
+        "side": side, "qty": qty, "entry": fill, "entry_t": t, "atr": atr, "strategy": strategy,
+        "stop": stop, "tp": tp, "lev": C.LEVERAGE,
         "best": fill, "trailed": False, "p_up": round(p_up, 4), "why": why,
         "eq0": tr["cash"],
     }
@@ -92,6 +96,7 @@ def _close(tr, price, t, reason, P):
         "exit_t": t, "exit": round(fill, 4), "qty": round(pos["qty"], 6),
         "pnl_eur": round(pnl / tr["fx"], 4), "ret_pct": round(100 * pnl / pos["eq0"], 4),
         "reason": reason, "p_up": pos["p_up"], "why": pos["why"],
+        "strategy": pos.get("strategy", "intradia"),
         "sl": round(pos["stop"], 4), "tp": round(pos["tp"], 4),
     })
     tr["pos"] = None
@@ -120,8 +125,8 @@ def check_bar(tr, bar, P):
         return _close(tr, pos["stop"], end, _stop_reason(pos), P)
     if (favour - pos["tp"]) * s >= 0:
         return _close(tr, pos["tp"], end, "take_profit", P)
-    # 3) stop dinámico
-    if P["trail_atr"] > 0:
+    # 3) stop dinámico (solo estrategia intradía)
+    if P["trail_atr"] > 0 and pos.get("strategy", "intradia") == "intradia":
         pos["best"] = max(pos["best"], favour) if s > 0 else min(pos["best"], favour)
         ns = pos["best"] - s * P["trail_atr"] * pos["atr"]
         if (ns - pos["stop"]) * s > 0:
@@ -145,6 +150,8 @@ def decide(tr, price, t, p_up, atr, P, can_enter, must_flat, why):
     check_price(tr, price, t, P)
     edge = p_up - 0.5
     pos = tr["pos"]
+    if pos and pos.get("strategy") == "cierre":
+        return
     if pos:
         if must_flat:
             return _close(tr, price, t, "cierre_dia", P)
@@ -167,6 +174,14 @@ def equity(tr, price):
 
 
 # ----------------------------- Ciclo del día -----------------------------
+def eod_active(state):
+    """¿Usar hoy la reversión de cierre? Sí si sus últimos días (seguidos en la sombra) suman positivo."""
+    h = state.get("eod_hist", [])
+    if len(h) < C.EOD_MIN_DAYS:
+        return True
+    return sum(r for _, r in h[-C.EOD_WINDOW:]) > 0
+
+
 def new_state():
     return {"version": 1, "model": Model().to_dict(), "params": dict(C.DEFAULT_PARAMS),
             "params_history": [], "samples": [], "daily": [], "day": None,
@@ -192,7 +207,7 @@ class Engine:
         self.s["day"] = {
             "date": date, "fx": fx, "open_t": open_t, "close_t": close_t,
             "trader": new_trader(usd, date, fx), "last_bar_t": 0, "pending": [],
-            "ticks": [], "bars": [], "pred": {"n": 0, "ok": 0, "nc": 0, "okc": 0},
+            "ticks": [], "bars": [], "pred": {"n": 0, "ok": 0, "nc": 0, "okc": 0}, "pbars": [],
             "settled": False, "last": None,
         }
 
@@ -260,6 +275,10 @@ class Engine:
                 smp["up"] = bar["c"] + C.BARRIER_K * atr
                 smp["dn"] = bar["c"] - C.BARRIER_K * atr
             d["pending"].append(smp)
+            # predicción "honesta" (hecha antes de conocer el futuro) para la búsqueda nocturna
+            d.setdefault("pbars", []).append([bar["t"], round(bar["o"], 3), round(bar["h"], 3),
+                                              round(bar["l"], 3), round(bar["c"], 3),
+                                              round(smp["p"], 5), round(atr, 5)])
         return x, atr
 
     def decide(self, price, t, ctx, day_start, x=None, atr=None):
@@ -272,14 +291,46 @@ class Engine:
         can_enter, must_flat = time_flags(t, d["open_t"], d["close_t"])
         why = self.model.why(x)
         decide(d["trader"], price, t, p, atr, self.P, can_enter, must_flat, why)
+        self._end_of_day_reversal(price, t, p, atr)
         d["ticks"].append([t, round(price, 3), round(p, 4)])
         d["last"] = {"t": t, "price": price, "p_up": round(p, 4), "why": why,
                      "atr": round(atr, 4), "x": [round(v, 3) for v in x]}
         return p
 
+    def _end_of_day_reversal(self, price, t, p, atr):
+        """Estrategia 2: en los últimos 20 min, apuesta contra el movimiento del día hasta el cierre.
+
+        Validada en 15 meses de datos (gana tanto en desarrollo como en prueba). El agente la
+        sigue en la sombra todos los días y solo la usa si sus últimos 40 días suman positivo.
+        """
+        d = self.day
+        left = (d["close_t"] - t) / 60
+        if not C.EOD_ENABLED or d.get("eod") or not d["bars"] or not (C.EOD_LAST_MIN < left <= C.EOD_START_MIN):
+            return
+        day_open = d["bars"][0][1]
+        side = -1 if price > day_open else (1 if price < day_open else 0)
+        active = eod_active(self.s)
+        d["eod"] = {"side": side, "px": price, "t": t, "active": active,
+                    "day_move_pct": round(100 * (price / day_open - 1), 3)}
+        tr = d["trader"]
+        if side and active and tr["pos"] is None:
+            _open(tr, side, price, t, atr, self.P, p,
+                  [["reversion_cierre", round(-side * abs(price / day_open - 1) * 100, 3)]], strategy="cierre")
+
     def end_day(self, price, t):
         d = self.day
         tr = d["trader"]
+        eod = d.get("eod")
+        if eod and eod["side"]:
+            s, h = eod["side"], C.HALF_SPREAD_SPY
+            r = s * ((price - s * h) - (eod["px"] + s * h)) / eod["px"] * C.LEVERAGE * 100
+            eod["shadow_ret_pct"] = round(r, 4)
+            self.s["eod_hist"] = (self.s.get("eod_hist", []) + [[d["date"], round(r, 4)]])[-250:]
+        if d.get("pbars"):
+            self.s["phist"] = (self.s.get("phist", []) + [{
+                "date": d["date"], "open_t": d["open_t"], "close_t": d["close_t"],
+                "items": d["pbars"]}])[-(C.SEARCH_DAYS + 3):]
+            self.s["_phist_dirty"] = True
         if tr["pos"]:
             _close(tr, price, t, "cierre_dia", self.P)
         self._label(t, price, final=True)
@@ -294,8 +345,13 @@ class Engine:
         end_eur = tr["cash"] / d["fx"]
         bh = (d["bars"][-1][4] / d["bars"][0][1] - 1) if d["bars"] else 0.0
         pr = d["pred"]
+        by_s = {}
+        for x in trades:
+            by_s[x.get("strategy", "intradia")] = by_s.get(x.get("strategy", "intradia"), 0) + x["pnl_eur"]
         return {
             "date": d["date"], "fx": round(d["fx"], 5),
+            "pnl_intradia": round(by_s.get("intradia", 0.0), 4), "pnl_cierre": round(by_s.get("cierre", 0.0), 4),
+            "eod": eod,
             "end_eur": round(end_eur, 4), "pnl_eur": round(end_eur - C.DAILY_BUDGET_EUR, 4),
             "ret_pct": round(100 * (end_eur / C.DAILY_BUDGET_EUR - 1), 4),
             "n_trades": len(trades), "wins": wins,

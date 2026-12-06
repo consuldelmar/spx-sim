@@ -1,7 +1,7 @@
 """Alpaca falso con datos sintéticos deterministas (solo para pruebas locales)."""
 import math, random
 from datetime import datetime, timedelta
-from bot.data import ET, rth, et_date
+from bot.data import ET
 
 NOW = [0]
 

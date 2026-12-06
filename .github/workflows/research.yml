@@ -2,13 +2,23 @@ name: Investigación (descargar datos)
 on:
   workflow_dispatch:
     inputs:
+      accion:
+        description: "descargar | borrar (elimina la rama temporal de datos)"
+        default: "descargar"
       start:
         description: "Fecha inicial (AAAA-MM-DD)"
         default: "2025-06-01"
 permissions:
   contents: write
 jobs:
+  cleanup:
+    if: ${{ inputs.accion == 'borrar' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: git push origin --delete research-data || true
   fetch:
+    if: ${{ inputs.accion != 'borrar' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

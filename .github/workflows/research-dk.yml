@@ -1,0 +1,57 @@
+name: Investigación (Dukascopy + VIX)
+on:
+  workflow_dispatch:
+    inputs:
+      accion:
+        description: "descargar | borrar"
+        default: "descargar"
+      instrumentos:
+        description: "instrumento:temporalidad separados por espacios"
+        default: "usa500idxusd:m5"
+      desde:
+        description: "Fecha inicial"
+        default: "2011-10-01"
+permissions:
+  contents: write
+jobs:
+  cleanup:
+    if: ${{ inputs.accion == 'borrar' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: git push origin --delete research-dk-data || true
+  fetch:
+    if: ${{ inputs.accion != 'borrar' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: VIX (CBOE)
+        run: |
+          python3 -c "
+          import json; from bot.data import vix_history
+          v = vix_history(); json.dump(v, open('vix.json','w')); print('VIX', len(v), min(v), max(v))
+          "
+      - name: Velas (Dukascopy)
+        run: |
+          mkdir -p dk
+          for spec in ${{ inputs.instrumentos }}; do
+            ins=${spec%%:*}; tf=${spec##*:}
+            npx -y dukascopy-node@1.52.0 -i $ins -from ${{ inputs.desde }} -to $(date -u +%Y-%m-%d) -t $tf -f csv -v \
+              --directory dk --file-name ${ins}_${tf} --batch-size 15 --batch-pause 300 --retries 5 --cache || echo "FALLO $ins"
+          done
+          ls -la dk
+      - name: Publicar en rama temporal
+        run: |
+          tar czf dk_data.tgz dk vix.json
+          ls -la dk_data.tgz
+          git config user.name "spx-sim-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan research-dk-data
+          git rm -rq --cached .
+          git add -f dk_data.tgz
+          git commit -qm "datos Dukascopy"
+          git push -qf origin research-dk-data

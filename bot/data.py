@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 ET = ZoneInfo("America/New_York")
 DATA_URL = "https://data.alpaca.markets/v2"
-TRADE_URL = "https://paper-api.alpaca.markets/v2"
+TRADE_URLS = ["https://paper-api.alpaca.markets/v2", "https://api.alpaca.markets/v2"]
 
 
 def _get(url, headers=None, retries=3):
@@ -60,23 +60,41 @@ def rth(bar_t):
 
 class Alpaca:
     def __init__(self, key=None, secret=None, symbol="SPY"):
-        self.key = key or os.environ.get("ALPACA_KEY_ID", "")
-        self.secret = secret or os.environ.get("ALPACA_SECRET_KEY", "")
+        self.key = (key or os.environ.get("ALPACA_KEY_ID", "")).strip()
+        self.secret = (secret or os.environ.get("ALPACA_SECRET_KEY", "")).strip()
         if not self.key or not self.secret:
             raise RuntimeError("Faltan ALPACA_KEY_ID / ALPACA_SECRET_KEY (secretos del repositorio)")
         self.symbol = symbol
         self.h = {"APCA-API-KEY-ID": self.key, "APCA-API-SECRET-KEY": self.secret,
                   "User-Agent": "spx-sim"}
 
+    def _trade(self, path):
+        """Reloj y calendario: prueba la API de paper trading y, si no, la de cuenta real (solo lectura)."""
+        errs = []
+        for base in TRADE_URLS:
+            try:
+                return _get(f"{base}{path}", self.h, retries=2)
+            except Exception as e:  # noqa: BLE001
+                errs.append(str(e))
+        try:
+            _get(f"{DATA_URL}/stocks/{self.symbol}/trades/latest?feed=iex", self.h, retries=1)
+            data_ok = "la API de datos SÍ acepta las claves"
+        except Exception as e:  # noqa: BLE001
+            data_ok = f"la API de datos tampoco las acepta ({e})"
+        raise RuntimeError(
+            "Alpaca rechaza las claves (401). Revisa que ALPACA_KEY_ID sea el 'API Key ID' (empieza por PK "
+            "si es de paper trading) y ALPACA_SECRET_KEY el 'Secret Key', sin espacios, y que no se hayan "
+            f"regenerado después. Diagnóstico: {data_ok}. Detalle: {errs}")
+
     def clock(self):
-        c = _get(f"{TRADE_URL}/clock", self.h)
+        c = self._trade("/clock")
         return {"now": parse_ts(c["timestamp"]), "is_open": bool(c["is_open"]),
                 "next_open": parse_ts(c["next_open"]), "next_close": parse_ts(c["next_close"])}
 
     def calendar(self, start, end):
         q = urllib.parse.urlencode({"start": start, "end": end})
         out = {}
-        for d in _get(f"{TRADE_URL}/calendar?{q}", self.h):
+        for d in self._trade(f"/calendar?{q}"):
             close_h, close_m = map(int, d["close"].split(":"))
             dd = datetime.fromisoformat(d["date"]).replace(hour=close_h, minute=close_m, tzinfo=ET)
             out[d["date"]] = int(dd.timestamp())

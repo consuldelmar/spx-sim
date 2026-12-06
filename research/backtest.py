@@ -23,9 +23,31 @@ def apply_overrides(args):
     C.HALF_SPREAD_SPY = C.SPREAD_POINTS / 20.0
 
 
+def install_filter(spec):
+    """FILTRO=ruta.npz:datos.npz:margen → la estrategia intradía solo entra si el modelo de patrones coincide."""
+    import numpy as np
+    import bot.engine as E
+    pred, data, margin = spec.split(":")
+    margin = float(margin)
+    prob = np.load(pred)["prob"]; M = np.load(data)["M"]
+    pp = {int(t) + 300: float(v) for t, v in zip(M[:, 1], prob) if v == v}
+    orig = E.decide
+
+    def wrapped(tr, price, t, p_up, atr, P, can_enter, must_flat, why):
+        q = pp.get(int(t))
+        if can_enter and tr["pos"] is None:
+            if q is None or (p_up - 0.5) * (q - 0.5) <= 0 or abs(q - 0.5) < margin:
+                can_enter = False
+        return orig(tr, price, t, p_up, atr, P, can_enter, must_flat, why)
+    E.decide = wrapped
+
+
 def main():
     src, out = sys.argv[1], sys.argv[2]
-    apply_overrides(sys.argv[3:])
+    filt = [a for a in sys.argv[3:] if a.startswith("FILTRO=")]
+    apply_overrides([a for a in sys.argv[3:] if not a.startswith("FILTRO=")])
+    if filt:
+        install_filter(filt[0].split("=", 1)[1])
     from bot.data import aggregate_daily, et_date
     from bot.engine import new_state
     from bot.learn import nightly

@@ -77,7 +77,7 @@ footer{max-width:1100px;margin:0 auto;padding:10px 16px 30px;color:var(--ink2);f
 <body>
 <header>
   <h1>SPX Sim · agente autónomo</h1>
-  <div class="sub">Simulación sin dinero real: 1.000 € nuevos cada día operando SPY (réplica del S&amp;P 500) en largo y en corto, con stop loss y take profit. El agente aprende solo de sus aciertos y errores.</div>
+  <div class="sub">Simulación sin dinero real: 1.000 € nuevos cada día operando SPY (réplica del S&amp;P 500) con apalancamiento <span class="levtxt">3x</span>, en largo y en corto, con stop loss y take profit. El agente aprende solo de sus aciertos y errores.</div>
   <div class="status"><span class="dot" id="dot"></span><span id="status">Cargando…</span></div>
 </header>
 <nav><div class="in">
@@ -97,7 +97,7 @@ footer{max-width:1100px;margin:0 auto;padding:10px 16px 30px;color:var(--ink2);f
       <div><div class="lbl">Capital</div><div style="font-size:20px;font-weight:700" id="hoyEq">—</div></div>
       <div><div class="lbl">SPY</div><div style="font-size:20px;font-weight:700" id="hoyPx">—</div></div>
       <div><div class="lbl">Operaciones</div><div style="font-size:20px;font-weight:700" id="hoyN">—</div></div>
-      <div><div class="lbl">Si solo compraba y mantenía</div><div style="font-size:20px;font-weight:700" id="hoyBH">—</div></div>
+      <div><div class="lbl">Comprar y mantener (mismo apalancamiento)</div><div style="font-size:20px;font-weight:700" id="hoyBH">—</div></div>
     </div>
     <div id="hoyPos"></div>
   </div>
@@ -129,7 +129,7 @@ footer{max-width:1100px;margin:0 auto;padding:10px 16px 30px;color:var(--ink2);f
       <div class="chart"><canvas id="cDays"></canvas></div>
     </div>
     <div class="card">
-      <h2>Acumulado: agente frente a comprar y mantener</h2>
+      <h2>Acumulado: agente frente a comprar y mantener (mismo apalancamiento)</h2>
       <p class="note">Suma de los resultados diarios (cada día empieza con 1.000 €).</p>
       <div class="legend"><span><i style="background:var(--s1)"></i>Agente</span><span><i style="background:var(--s2)"></i>Comprar y mantener</span></div>
       <div class="chart"><canvas id="cCum"></canvas></div>
@@ -193,12 +193,12 @@ footer{max-width:1100px;margin:0 auto;padding:10px 16px 30px;color:var(--ink2);f
       <li>Descarga el precio de SPY y sus velas de 5 minutos (Alpaca, datos IEX en tiempo real).</li>
       <li>Calcula 13 señales: tendencia de los últimos días, apertura frente al cierre anterior, máximos y mínimos de ayer y de hoy, VWAP, medias, RSI, impulso, volumen y hora de la sesión.</li>
       <li>Un modelo estima la probabilidad de que el precio suba en los próximos 30 minutos.</li>
-      <li>Si la ventaja supera el umbral, abre largo o corto con todo el capital del día, con stop loss, take profit y stop dinámico. Cierra si la señal se gira o a falta de 10 minutos para el cierre.</li>
+      <li>Si la ventaja supera el umbral, abre largo o corto con todo el capital del día multiplicado por el apalancamiento, con stop loss, take profit y stop dinámico. Cierra si la señal se gira o a falta de 10 minutos para el cierre.</li>
       <li>Entre ejecuciones revisa las velas por si se tocó el stop o el objetivo (si se tocan ambos, asume lo peor).</li>
     </ol>
     <p><b>Aprendizaje.</b> Cada predicción se comprueba 30 minutos después y corrige los pesos del modelo al momento. Cada noche se reentrena con toda la memoria (lo reciente pesa más) y prueba ~250 combinaciones de stop, take profit, umbral y stop dinámico sobre los últimos 15 días; los parámetros se mueven solo un 40 % hacia la mejor combinación para no sobreajustarse al ruido.</p>
     <p><b>Calentamiento.</b> Antes del primer día en vivo, el agente repasó ~70 días de historia real como si los viviera, aprendiendo igual que lo hará en vivo. Esos resultados se muestran aparte.</p>
-    <p><b>Supuestos.</b> 1.000 € nuevos cada día (convertidos a dólares al cambio del BCE), sin apalancamiento, sin posiciones de un día para otro, coste simulado del 0,01 % por operación y lado. El S&amp;P 500 no se puede comprar directamente: SPY es el fondo que lo replica.</p>
+    <p><b>Supuestos.</b> 1.000 € nuevos cada día (convertidos a dólares al cambio del BCE), con apalancamiento <span class="levtxt">3x</span> (cada operación mueve el triple del capital, como los fondos UPRO o SPXL; si una operación perdiera el 50 % del capital se cerraría a la fuerza), sin posiciones de un día para otro, coste simulado del 0,01 % por operación y lado. El S&amp;P 500 no se puede comprar directamente: SPY es el fondo que lo replica.</p>
     <p class="note">Es una simulación con fines de prueba. Resultados pasados o simulados no garantizan resultados futuros.</p>
   </div>
 </section>
@@ -218,6 +218,7 @@ const cls = v => v>0?'up':(v<0?'down':'');
 const dLabel = s => { const [y,m,d]=s.split('-'); return `${d}/${m}`; };
 const REASON = {stop_loss:'Stop loss',stop_dinamico:'Stop dinámico',take_profit:'Take profit','señal_contraria':'Señal contraria',cierre_dia:'Cierre del día'};
 const BUDGET = () => D.model?.config?.budget_eur || 1000;
+const LEV = () => D.model?.config?.leverage || 3;
 let D = {}, charts = {}, src = {res:'live', ops:'live', par:'live'};
 
 async function get(f){ try{ const r = await fetch(`data/${f}?t=${Date.now()}`); return r.ok? await r.json(): null; }catch(e){ return null; } }
@@ -257,7 +258,7 @@ function renderToday(){
   $('#dot').classList.toggle('on', !!open);
   $('#status').textContent = L ? `${open?'Mercado abierto':'Mercado cerrado'} · actualizado ${fDT.format(new Date(L.updated*1000))}` : 'Sin datos todavía';
   if(!d){ $('#hoyDate').textContent='Aún no ha operado ningún día en vivo'; return; }
-  const bh = d.bars.length ? BUDGET()*(d.bars[d.bars.length-1][4]/d.bars[0][1]-1) : null;
+  const bh = d.bars.length ? BUDGET()*LEV()*(d.bars[d.bars.length-1][4]/d.bars[0][1]-1) : null;
   $('#hoyDate').textContent = `${d.settled?'Resultado del':'Hoy,'} ${d.date.split('-').reverse().join('/')}`;
   $('#hoyPnl').textContent = eur(d.pnl_eur); $('#hoyPnl').className='big '+cls(d.pnl_eur);
   $('#hoyEq').textContent = nf(d.equity_eur)+' €';
@@ -434,6 +435,7 @@ function render(){
   base();
   const vis = document.querySelector('section.on').id;
   renderToday(); renderResults(); renderLearning(); renderOps();
+  document.querySelectorAll('.levtxt').forEach(e=>e.textContent=nf(LEV(),0)+'x');
   $('#foot').textContent = D.model? `Modelo actualizado ${fDT.format(new Date(D.model.updated*1000))} · coste simulado ${nf(D.model.config.slippage*100,2)} % por lado · horizonte de predicción ${D.model.config.horizon_min} min` : '';
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{

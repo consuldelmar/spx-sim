@@ -39,7 +39,7 @@ def model(state, now):
         "updates": m.get("n", 0), "params": state["params"], "defaults": C.DEFAULT_PARAMS,
         "history": state.get("params_history", [])[-250:], "pred_total": state.get("pred_total"),
         "samples": len(state.get("samples", [])), "warmup": state.get("warmup_info"),
-        "config": {"budget_eur": C.DAILY_BUDGET_EUR, "slippage": C.SLIPPAGE,
+        "config": {"budget_eur": C.DAILY_BUDGET_EUR, "leverage": C.LEVERAGE, "slippage": C.SLIPPAGE,
                    "horizon_min": C.HORIZON_BARS * 5, "search_days": C.SEARCH_DAYS},
     }
     write_json(os.path.join(DATA_DIR, "model.json"), out)

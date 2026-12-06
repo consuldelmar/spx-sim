@@ -63,10 +63,13 @@ def _fill(px, side, entering, slip=C.SLIPPAGE):
 
 def _open(tr, side, price, t, atr, P, p_up, why):
     fill = _fill(price, side, True)
-    qty = tr["cash"] / fill
+    qty = tr["cash"] * C.LEVERAGE / fill
+    stop = fill - side * P["sl_atr"] * atr
+    liq = fill * (1 - side * C.MARGIN_STOP / C.LEVERAGE)   # nunca perder más del 50 % del capital
+    stop = max(stop, liq) if side > 0 else min(stop, liq)
     tr["pos"] = {
         "side": side, "qty": qty, "entry": fill, "entry_t": t, "atr": atr,
-        "stop": fill - side * P["sl_atr"] * atr, "tp": fill + side * P["tp_atr"] * atr,
+        "stop": stop, "tp": fill + side * P["tp_atr"] * atr, "lev": C.LEVERAGE,
         "best": fill, "trailed": False, "p_up": round(p_up, 4), "why": why,
         "eq0": tr["cash"],
     }
@@ -265,7 +268,8 @@ class Engine:
             "ret_pct": round(100 * (end_eur / C.DAILY_BUDGET_EUR - 1), 4),
             "n_trades": len(trades), "wins": wins,
             "longs": sum(1 for x in trades if x["side"] == "long"),
-            "bh_pct": round(100 * bh, 4), "bh_eur": round(C.DAILY_BUDGET_EUR * bh, 4),
+            "bh_pct": round(100 * bh * C.LEVERAGE, 4),
+            "bh_eur": round(C.DAILY_BUDGET_EUR * bh * C.LEVERAGE, 4), "leverage": C.LEVERAGE,
             "pred_n": pr["n"], "pred_ok": pr["ok"], "pred_nc": pr["nc"], "pred_okc": pr["okc"],
             "params": dict(self.P),
         }, trades

@@ -12,7 +12,7 @@ Simulación **sin dinero real** de un agente que opera SPY (el ETF que replica e
 | `nightly.yml` | 23:40 (Madrid), días laborables | Liquida el día, reentrena el modelo con toda la memoria y prueba ~250 combinaciones de parámetros sobre los últimos 15 días. Mueve los parámetros un 40 % hacia la mejor. |
 | `warmup.yml` | manual (y automático la primera vez) | Repasa ~70 días reales de historia como si los viviera, para que el agente empiece con experiencia. |
 
-Reglas de la simulación: capital de 1.000 € por día convertido a USD al cambio del BCE, sin apalancamiento, sin posiciones de un día para otro (cierre a falta de 10 min), sin entradas los primeros 5 ni los últimos 15 minutos, coste del 0,01 % por lado. Si dentro de una vela se tocan el stop y el objetivo, se asume lo peor.
+Reglas de la simulación: capital de 1.000 € por día convertido a USD al cambio del BCE, apalancamiento 3x (`LEVERAGE` en `bot/config.py`) con cierre forzoso si una operación pierde el 50 % del capital, sin posiciones de un día para otro (cierre a falta de 10 min), sin entradas los primeros 5 ni los últimos 15 minutos, coste del 0,01 % por lado. Si dentro de una vela se tocan el stop y el objetivo, se asume lo peor.
 
 ## Estructura
 

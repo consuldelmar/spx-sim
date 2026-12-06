@@ -1,0 +1,24 @@
+name: Investigación (descargar datos)
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: "Fecha inicial (AAAA-MM-DD)"
+        default: "2025-06-01"
+permissions:
+  contents: read
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: python3 -m research.fetch ${{ inputs.start }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bars
+          path: bars.json.gz
+          retention-days: 1

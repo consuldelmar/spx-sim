@@ -1,6 +1,6 @@
 # SPX Sim · agente autónomo
 
-Simulación **sin dinero real** de un agente que opera SPY (el ETF que replica el S&P 500) en largo y en corto, con **100 € nuevos cada día**, y que aprende solo de sus aciertos y errores.
+Simulación **sin dinero real** de un agente que opera SPY (el ETF que replica el S&P 500) en largo y en corto, con **1.000 € nuevos cada día**, y que aprende solo de sus aciertos y errores.
 
 **Web:** https://consuldelmar.github.io/spx-sim/
 
@@ -12,7 +12,7 @@ Simulación **sin dinero real** de un agente que opera SPY (el ETF que replica e
 | `nightly.yml` | 23:40 (Madrid), días laborables | Liquida el día, reentrena el modelo con toda la memoria y prueba ~250 combinaciones de parámetros sobre los últimos 15 días. Mueve los parámetros un 40 % hacia la mejor. |
 | `warmup.yml` | manual (y automático la primera vez) | Repasa ~70 días reales de historia como si los viviera, para que el agente empiece con experiencia. |
 
-Reglas de la simulación: capital de 100 € por día convertido a USD al cambio del BCE, sin apalancamiento, sin posiciones de un día para otro (cierre a falta de 10 min), sin entradas los primeros 5 ni los últimos 15 minutos, coste del 0,01 % por lado. Si dentro de una vela se tocan el stop y el objetivo, se asume lo peor.
+Reglas de la simulación: capital de 1.000 € por día convertido a USD al cambio del BCE, sin apalancamiento, sin posiciones de un día para otro (cierre a falta de 10 min), sin entradas los primeros 5 ni los últimos 15 minutos, coste del 0,01 % por lado. Si dentro de una vela se tocan el stop y el objetivo, se asume lo peor.
 
 ## Estructura
 

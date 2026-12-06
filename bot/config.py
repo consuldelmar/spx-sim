@@ -1,7 +1,7 @@
 """Configuración general del simulador SPX (SPY)."""
 
 SYMBOL = "SPY"
-DAILY_BUDGET_EUR = 100.0          # capital nuevo cada día
+DAILY_BUDGET_EUR = 1000.0         # capital nuevo cada día
 BAR_SEC = 300                      # velas de 5 minutos
 SLIPPAGE = 0.0001                  # 0,01 % por lado (spread + ejecución simulada)
 

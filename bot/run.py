@@ -174,7 +174,7 @@ def tick():
         fx = fx_today(fallback=state.get("last_fx", 1.08))
         state["last_fx"] = fx
         eng.start_day(today, fx, day_open_ts(today), clock["next_close"])
-        log(f"Nuevo día {today}: 100 € = {100 * fx:.2f} $ (EUR/USD {fx:.4f})")
+        log(f"Nuevo día {today}: {C.DAILY_BUDGET_EUR:.0f} € = {C.DAILY_BUDGET_EUR * fx:.2f} $ (EUR/USD {fx:.4f})")
 
     d = state["day"]
     bars = [b for b in client.bars(_dt(now) - timedelta(days=5), _dt(now)) if b["t"] + C.BAR_SEC <= now]

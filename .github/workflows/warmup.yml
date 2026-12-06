@@ -11,12 +11,16 @@ on:
         default: "conservador"
 permissions:
   contents: write
+  pages: write
+  id-token: write
 concurrency:
   group: spx-sim
   cancel-in-progress: false
 jobs:
   warmup:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
@@ -32,3 +36,13 @@ jobs:
           fi
       - name: Guardar estado
         run: .github/workflows/_commit.sh "calentamiento $(date -u +%Y-%m-%d)"
+      - name: Preparar web
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+      - name: Publicar web (sin el límite de 10 publicaciones por hora)
+        if: always()
+        continue-on-error: true
+        uses: actions/deploy-pages@v4

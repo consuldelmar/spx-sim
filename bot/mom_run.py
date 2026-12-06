@@ -180,12 +180,18 @@ def publish(s, now, market_open):
             "start": round(d["start"], 4), "equity": round(d["cash"] + unreal, 4), "price": price,
             "bars": d["bars"], "bands": bands, "breakouts": d["breakouts"], "trades": d["trades"],
             "vix": d["ctx"].get("vix"), "prev_close": p,
+            # para la vista en directo (la web recalcula bandas, VWAP y probabilidad al segundo)
+            "ctx": d["ctx"], "o": d["o"], "sigma": d["sigma"], "n_ent": d["n_ent"],
+            "first30": d["closes"].get("30"), "pv": d["pv"], "vv": d["vv"], "seen": d["seen"],
+            "base_side": d["base"]["side"] if d["base"] else 0,
             "position": None if not r else {"side": "long" if r["side"] > 0 else "short", "entry": round(r["entry"], 3),
-                                            "t": r["t"], "p": r["p"], "unreal": round(unreal, 4)}}
+                                            "t": r["t"], "p": r["p"], "unreal": round(unreal, 4),
+                                            "qty": r["qty"], "cash": d["cash"]}}
     write_json(os.path.join(DATA_DIR, "mom_live.json"), live)
     m = s.get("model") or {}
     write_json(os.path.join(DATA_DIR, "mom_model.json"), {
         "updated": now, "feats": MO.FEATS, "labels": MO.LABELS, "w": m.get("w"), "b": m.get("b"),
+        "mu": m.get("mu"), "sd": m.get("sd"), "half": MO.HALF,
         "trained_for": m.get("trained_for"), "n": m.get("n"), "win_rate": m.get("win_rate"),
         "thr": MO.THR, "lev": MO.LEV, "rows": len(s.get("rows", [])), "warmup": s.get("warmup")})
     for fn in ("mom_days.json", "mom_trades.json"):

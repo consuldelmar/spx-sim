@@ -71,6 +71,12 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink2);margin-bottom:6px}
 .legend i{display:inline-block;width:12px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
 details summary{cursor:pointer;color:var(--ink2);font-size:13px}
+.lv input{width:100%;font:inherit;padding:9px 10px;border-radius:9px;border:1px solid var(--axis);background:var(--plane);color:var(--ink);margin:4px 0}
+.btn{font:inherit;font-weight:600;padding:8px 14px;border-radius:9px;border:0;background:var(--s1);color:#fff;cursor:pointer;margin:6px 6px 0 0}
+.btn.sec{background:var(--plane);color:var(--ink);box-shadow:0 0 0 1px var(--ring)}
+.live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ink2);margin-right:6px}
+.live-dot.on{background:#0aac23;animation:pulse 1.6s infinite}
+@keyframes pulse{0%{opacity:1}50%{opacity:.35}100%{opacity:1}}
 footer{max-width:1100px;margin:0 auto;padding:10px 16px 30px;color:var(--ink2);font-size:12px}
 </style>
 </head>
@@ -102,6 +108,26 @@ footer{max-width:1100px;margin:0 auto;padding:10px 16px 30px;color:var(--ink2);f
       <div><div class="lbl">VIX</div><div style="font-size:20px;font-weight:700" id="mVix">—</div></div>
     </div>
     <div id="mPos"></div>
+  </div>
+  <div class="card lv" id="liveCard">
+    <h2><span class="live-dot" id="lvDot"></span>En directo · <span id="lvState" style="font-weight:500;color:var(--ink2)">desconectado</span></h2>
+    <p class="note">Este dispositivo se conecta a los datos en tiempo real de Alpaca (IEX) y recalcula al segundo la zona de ruido, el VWAP y la probabilidad del filtro. La simulación oficial sigue en GitHub: esto solo te deja verla en vivo.</p>
+    <div id="lvSetup">
+      <input id="lvKey" placeholder="API Key ID de paper trading (empieza por PK)" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <input id="lvSecret" type="password" placeholder="Secret Key" autocomplete="off">
+      <button class="btn" id="lvSave">Guardar en este dispositivo y conectar</button>
+      <p class="note" style="margin-top:8px">Usa solo las claves de <b>paper trading</b>. Se guardan únicamente en el navegador de este dispositivo y solo se envían a Alpaca; nunca se publican.</p>
+    </div>
+    <div id="lvBody" style="display:none">
+      <div class="hero">
+        <div><div class="lbl">SPY ahora</div><div class="big" id="lvPx">—</div><div class="sub" id="lvAge"></div></div>
+        <div><div class="lbl">Capital en este momento</div><div style="font-size:20px;font-weight:700" id="lvCap">—</div></div>
+        <div><div class="lbl">Posición</div><div style="font-size:20px;font-weight:700" id="lvPos">—</div></div>
+      </div>
+      <div class="why" id="lvSignal" style="margin-top:10px"></div>
+      <div class="chart sm" style="margin-top:8px"><canvas id="cLive"></canvas></div>
+      <button class="btn sec" id="lvStop">Desconectar</button><button class="btn sec" id="lvForget">Borrar claves de este dispositivo</button>
+    </div>
   </div>
   <div class="card">
     <h2>Zona de ruido de hoy</h2>
@@ -488,6 +514,127 @@ function renderOps(){
   $('#opsTable').innerHTML = tradeTable(tr.slice(-40).reverse(), true) || '<div class="empty">Sin operaciones.</div>';
 }
 
+/* ---------------- EN DIRECTO (Alpaca WebSocket, solo en este dispositivo) ---------------- */
+const LV = {ws:null, bars:[], last:null, lastT:null, retry:0, timer:null, manual:false, fatal:false, chart:null, lastChart:0};
+const nyDate = d => new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(d);
+function lvKeys(){ try{ return JSON.parse(localStorage.getItem('spxsim_alpaca')||'null'); }catch(e){ return null; } }
+function lvState(t,on){ $('#lvState').textContent=t; $('#lvDot').classList.toggle('on',!!on); }
+function lvShow(){ const k=lvKeys(); $('#lvSetup').style.display=k?'none':''; $('#lvBody').style.display=k?'':'none'; }
+function lvConnect(){
+  const k=lvKeys(); if(!k) return;
+  LV.manual=false; LV.fatal=false;
+  try{ if(LV.ws) LV.ws.close(); }catch(e){}
+  lvState('conectando…');
+  const ws=new WebSocket('wss://stream.data.alpaca.markets/v2/iex'); LV.ws=ws;
+  ws.onmessage=ev=>{ let arr; try{arr=JSON.parse(ev.data);}catch(e){return;}
+    for(const m of arr){
+      if(m.T==='success'&&m.msg==='connected') ws.send(JSON.stringify({action:'auth',key:k.key,secret:k.secret}));
+      else if(m.T==='success'&&m.msg==='authenticated'){ LV.retry=0; lvState('conectado',true); ws.send(JSON.stringify({action:'subscribe',trades:['SPY'],bars:['SPY']})); }
+      else if(m.T==='error'){ LV.fatal=[401,402,403,404].includes(m.code)||m.code===406;
+        lvState(m.code===406?'ya hay otra conexión abierta con estas claves':(m.code===402?'claves no válidas':`error ${m.code}: ${m.msg}`)); }
+      else if(m.T==='t'&&m.S==='SPY'){ LV.last=m.p; LV.lastT=Date.parse(m.t); }
+      else if(m.T==='b'&&m.S==='SPY'){ const t=Math.floor(Date.parse(m.t)/1000); LV.bars=LV.bars.filter(b=>b.t!==t); LV.bars.push({t,o:m.o,h:m.h,l:m.l,c:m.c,v:m.v}); LV.bars.sort((a,b)=>a.t-b.t); if(!LV.lastT||(t+60)*1000>LV.lastT){LV.last=m.c; LV.lastT=(t+60)*1000;} }
+    } };
+  ws.onclose=()=>{ if(LV.manual){lvState('desconectado');return;} if(LV.fatal) return; lvState('reconectando…'); setTimeout(lvConnect, Math.min(30000,2000*(++LV.retry))); };
+  lvHistory(k);
+  if(!LV.timer) LV.timer=setInterval(lvRender,1000);
+}
+async function lvHistory(k){
+  const d=D.mlive?.day; if(!d||d.date!==nyDate(new Date())) return;
+  try{
+    const r=await fetch(`https://data.alpaca.markets/v2/stocks/SPY/bars?timeframe=1Min&feed=iex&limit=1000&start=${new Date(d.open_t*1000).toISOString()}`,
+      {headers:{'APCA-API-KEY-ID':k.key,'APCA-API-SECRET-KEY':k.secret}});
+    if(!r.ok) return;
+    const j=await r.json();
+    for(const b of (j.bars||[])){ const t=Math.floor(Date.parse(b.t)/1000); if(!LV.bars.some(x=>x.t===t)) LV.bars.push({t,o:b.o,h:b.h,l:b.l,c:b.c,v:b.v}); }
+    LV.bars.sort((a,b)=>a.t-b.t);
+    if(!LV.last&&LV.bars.length){ const b=LV.bars[LV.bars.length-1]; LV.last=b.c; LV.lastT=(b.t+60)*1000; }
+  }catch(e){ /* si el navegador no lo permite, se usan las velas de 5 min de la simulación */ }
+}
+function lvProb(d, side, slot, price, band, vwap, s){
+  const M=D.mmodel; if(!M||!M.w||!M.mu) return null;
+  const cx=d.ctx, o=d.o, vol=cx.vol14;
+  const first30=(d.first30??price)/o-1;
+  const dow=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].indexOf(new Date(d.open_t*1000).toLocaleString('en-US',{timeZone:'America/New_York',weekday:'short'}));
+  const x=[side, slot, s/vol, side*(price/band-1)/Math.max(s,1e-6), (o/cx.p-1)/vol*side, vol*100, cx.dret_prev/vol*side, cx.tend5/vol*side,
+           cx.vix||0, cx.vix_ch, side*(price/vwap-1)/Math.max(s,1e-6), d.n_ent, dow, first30/vol*side, side*(price/o-1)/vol];
+  let z=M.b; x.forEach((v,i)=>{ z+=M.w[i]*(v-M.mu[i])/M.sd[i]; });
+  return 1/(1+Math.exp(-Math.max(-30,Math.min(30,z))));
+}
+function lvRender(){
+  const L=D.mlive, d=L?.day, px=LV.last;
+  $('#lvPx').textContent = px? nf(px)+' $' : '—';
+  const age = LV.lastT? Math.max(0,Math.round((Date.now()-LV.lastT)/1000)) : null;
+  $('#lvAge').textContent = age==null? 'esperando datos…' : (age<120? `hace ${age} s` : `último precio hace ${Math.round(age/60)} min`);
+  const today = d && d.date===nyDate(new Date()) && !d.settled;
+  const now = Date.now()/1000;
+  if(!today || !d.ctx || !d.sigma){
+    $('#lvSignal').innerHTML = `<span>${!d||d.settled? 'Mercado cerrado: la sesión de EE. UU. abre a las 15:30 (hora de Madrid).' : 'Esperando al primer cálculo del día (unos minutos tras la apertura).'}</span>`;
+    $('#lvCap').textContent = nf(L?.capital??1000)+' €'; $('#lvPos').textContent='—';
+    return;
+  }
+  const p = d.position; let cap = d.equity;
+  if(p&&px){ const sd=p.side==='long'?1:-1; const un=sd*p.qty*((px-sd*(D.mmodel?.half??0.05))-p.entry); cap=p.cash+un;
+    $('#lvPos').innerHTML = `${sd>0?'▲ Largo':'▼ Corto'} <span class="${cls(un)}">${eur(un)}</span>`; }
+  else $('#lvPos').textContent = 'Sin posición';
+  $('#lvCap').textContent = nf(cap)+' €'; $('#lvCap').className = cls(cap-d.start);
+  if(!px||!d.o){ $('#lvSignal').innerHTML='<span>Esperando precio…</span>'; return; }
+  const mins=(now-d.open_t)/60;
+  const slotNow=Math.min(390,Math.max(5,Math.ceil(mins/5)*5));
+  const sNow=d.sigma[String(slotNow)];
+  const P=d.ctx.p, o=d.o;
+  let html='';
+  if(sNow!=null){
+    const ub=Math.max(o,P)*(1+sNow), lb=Math.min(o,P)*(1-sNow);
+    html += `<span>${px>ub?'▲ Por encima de la zona de ruido':(px<lb?'▼ Por debajo de la zona de ruido':'Dentro de la zona de ruido')} (${nf(lb)}–${nf(ub)} $)</span>`;
+  }
+  const next=[30,60,90,120,150,180,210,240,270,300,330,360].find(sl=>d.open_t+sl*60>now);
+  if(next){
+    const left=d.open_t+next*60-now, mm=Math.floor(left/60), ss=Math.floor(left%60);
+    html += `<span>Próxima revisión ${fT.format(new Date((d.open_t+next*60)*1000))} (en ${mm}:${String(ss).padStart(2,'0')})</span>`;
+    const s=d.sigma[String(next)];
+    if(s!=null && !d.base_side && !d.position){
+      const ub=Math.max(o,P)*(1+s), lb=Math.min(o,P)*(1-s);
+      const side=px>ub?1:(px<lb?-1:0);
+      if(side){
+        let pv=d.pv, vv=d.vv;
+        for(const b of LV.bars) if(b.t>=d.seen+300){ pv+=(b.h+b.l+b.c)/3*b.v; vv+=b.v; }
+        const vwap=vv>0?pv/vv:px;
+        const pr=lvProb(d, side, next, px, side>0?ub:lb, vwap, s);
+        const thr=L.thr||0.35;
+        html += `<span><b>Si sigue así: ruptura ${side>0?'al alza':'a la baja'} · prob. ${pr==null?'—':pct(100*pr,0)} → ${pr==null||pr>=thr?'se operaría':'se descartaría'}</b></span>`;
+      } else html += `<span>Si sigue así: sin ruptura</span>`;
+    } else if(d.base_side) html += `<span>Hay una ruptura en curso: no se abre otra hasta que salga</span>`;
+  } else html += '<span>Ya no hay más revisiones hoy: cierre a las 22:00</span>';
+  $('#lvSignal').innerHTML=html;
+  if(Date.now()-LV.lastChart>5000){ LV.lastChart=Date.now(); lvChart(d, px); }
+}
+function lvChart(d, px){
+  const one = LV.bars.filter(b=>b.t>=d.open_t);
+  const line = one.length ? one.map(b=>({x:b.t+60,y:b.c})) : d.bars.map(b=>({x:b[0]+300,y:b[4]}));
+  if(px) line.push({x:Math.floor(Date.now()/1000),y:px});
+  const ub=d.bands.map(b=>({x:b[0]+300,y:b[1]})), lb=d.bands.map(b=>({x:b[0]+300,y:b[2]}));
+  const data={datasets:[
+    {type:'line',label:'Banda superior',data:ub,borderColor:css('--axis'),borderDash:[5,4],borderWidth:1.5,pointRadius:0},
+    {type:'line',label:'Banda inferior',data:lb,borderColor:css('--axis'),borderDash:[5,4],borderWidth:1.5,pointRadius:0},
+    {type:'line',label:'SPY',data:line,borderColor:css('--s1'),borderWidth:2,pointRadius:0}]};
+  const nowS=Date.now()/1000, vis=d.bands.filter(b=>b[0]+300<=nowS+1800);
+  const ys=line.map(p=>p.y).concat(vis.map(b=>b[1]), vis.map(b=>b[2]));
+  const lo=Math.min(...ys), hi=Math.max(...ys), pad=(hi-lo)*0.08+0.2;
+  const opts={parsing:false,animation:false,interaction:{mode:'nearest',intersect:false},
+    scales:{x:axis({type:'linear',min:d.open_t,max:d.open_t+390*60,ticks:{callback:v=>fT.format(new Date(v*1000))},afterBuildTicks:hourTicks}),
+            y:axis({min:lo-pad,max:hi+pad,ticks:{callback:v=>nf(v,1)}})},
+    plugins:{tooltip:{callbacks:{title:it=>fT.format(new Date(it[0].parsed.x*1000)),label:c=>`${c.dataset.label}: ${nf(c.parsed.y)} $`}}}};
+  if(LV.chart){ LV.chart.data=data; LV.chart.options=opts; LV.chart.update('none'); }
+  else LV.chart=new Chart(document.getElementById('cLive'),{data,options:opts});
+}
+document.addEventListener('DOMContentLoaded',()=>{});
+$('#lvSave').onclick=()=>{ const key=$('#lvKey').value.trim(), secret=$('#lvSecret').value.trim();
+  if(!key||!secret) return; localStorage.setItem('spxsim_alpaca',JSON.stringify({key,secret})); $('#lvKey').value=''; $('#lvSecret').value=''; lvShow(); lvConnect(); };
+$('#lvStop').onclick=()=>{ LV.manual=true; try{LV.ws&&LV.ws.close();}catch(e){} lvState('desconectado'); };
+$('#lvForget').onclick=()=>{ LV.manual=true; try{LV.ws&&LV.ws.close();}catch(e){} localStorage.removeItem('spxsim_alpaca'); LV.bars=[]; LV.last=null; lvShow(); lvState('desconectado'); };
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden && lvKeys() && (!LV.ws||LV.ws.readyState>1) && !LV.manual) lvConnect(); });
+
 /* ---------------- MOMENTUM ---------------- */
 function renderMomentum(){
   const L = D.mlive; if(!L) return;
@@ -583,7 +730,7 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
 });
 [['#segRes','res'],['#segOps','ops'],['#segPar','par']].forEach(([id,k])=>document.querySelectorAll(id+' button').forEach(b=>b.onclick=()=>{src[k]=b.dataset.src; setSeg(id,b.dataset.src); render();}));
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
-load();
+load().then(()=>{ lvShow(); if(lvKeys()) lvConnect(); });
 setInterval(()=>{ if(!document.hidden) load(); }, 60000);
 </script>
 </body>

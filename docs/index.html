@@ -349,7 +349,7 @@ function renderResults(){
     tile('Resultado acumulado', eur(s.tot), `${s.n} días × ${nf(BUDGET(),0)} €`, cls(s.tot)),
     tile('Media por día', eur(s.mean), `${pct(s.mean==null?null:100*s.mean/BUDGET(),2)} diario`, cls(s.mean)),
     tile('% de acierto (operaciones)', pct(s.hit), `${s.nt} operaciones · ${nf(s.nt/s.n,1)}/día`),
-    tile('Predicciones correctas', pct(s.pred), 'dirección a 30 min'),
+    tile('Predicciones correctas', pct(s.pred), '¿toca antes arriba o abajo? (1 h)'),
     tile('Días en positivo', pct(s.posDays,0), `${days.filter(d=>d.pnl_eur>0).length} de ${s.n}`),
     tile('Comprar y mantener', eur(s.bh), `el agente gana ${pct(s.beat,0)} de los días`, cls(s.bh)),
     tile('Ganancia media / pérdida media', `${nf(s.aw)} / ${nf(s.al)}`, 'en € por operación'),
@@ -380,11 +380,14 @@ function renderResults(){
       {label:'Predicciones correctas',data:prR,borderColor:css('--s3'),borderWidth:2,pointRadius:0,tension:0}]},
     options:{interaction:{mode:'index',intersect:false},scales:{x:axis({grid:{display:false},ticks:{maxTicksLimit:10}}),y:axis({ticks:{callback:v=>v+' %'}})},
       plugins:{tooltip:{filter:c=>c.datasetIndex>0,callbacks:{label:c=>`${c.dataset.label}: ${pct(c.parsed.y)}`}}}}});
-  $('#daysTable').innerHTML = !days.length? '<div class="empty">Sin días todavía.</div>' :
-    `<table><tr><th>Día</th><th class="n">Resultado</th><th class="n">Op.</th><th class="n">Acierto</th><th class="n">Predicción</th><th class="n">Comprar y mantener</th></tr>` +
-    days.slice().reverse().map(d=>`<tr><td>${d.date.split('-').reverse().join('/')}</td><td class="n ${cls(d.pnl_eur)}">${eur(d.pnl_eur)}</td>
+  const head = `<table><tr><th>Día</th><th class="n">Resultado</th><th class="n">Op.</th><th class="n">Acierto</th><th class="n">Predicción</th><th class="n">Comprar y mantener</th></tr>`;
+  const row = d=>`<tr><td>${d.date.split('-').reverse().join('/')}</td><td class="n ${cls(d.pnl_eur)}">${eur(d.pnl_eur)}</td>
       <td class="n">${d.n_trades}</td><td class="n">${d.n_trades?pct(100*d.wins/d.n_trades,0):'—'}</td>
-      <td class="n">${d.pred_n?pct(100*d.pred_ok/d.pred_n,0):'—'}</td><td class="n ${cls(d.bh_eur)}">${eur(d.bh_eur)}</td></tr>`).join('') + '</table>';
+      <td class="n">${d.pred_n?pct(100*d.pred_ok/d.pred_n,0):'—'}</td><td class="n ${cls(d.bh_eur)}">${eur(d.bh_eur)}</td></tr>`;
+  const rev = days.slice().reverse();
+  $('#daysTable').innerHTML = !days.length? '<div class="empty">Sin días todavía.</div>' :
+    head + rev.slice(0,20).map(row).join('') + '</table>' +
+    (rev.length>20? `<details style="margin-top:8px"><summary>Ver los ${rev.length-20} días anteriores</summary>${head}${rev.slice(20).map(row).join('')}</table></details>` : '');
 }
 
 /* ---------------- APRENDIZAJE ---------------- */
@@ -429,7 +432,7 @@ function renderOps(){
   $('#reasons').innerHTML = tr.length? tbl(grp(t=>t.reason),'Motivo') : '<div class="empty">Sin operaciones.</div>';
   $('#sides').innerHTML = tr.length? tbl(grp(t=>t.side),'Lado') : '';
   $('#strats').innerHTML = tr.length? tbl(grp(t=>STRAT[t.strategy||'intradia']),'Estrategia') : '';
-  $('#opsTable').innerHTML = tradeTable(tr.slice(-150).reverse(), true) || '<div class="empty">Sin operaciones.</div>';
+  $('#opsTable').innerHTML = tradeTable(tr.slice(-40).reverse(), true) || '<div class="empty">Sin operaciones.</div>';
 }
 
 function render(){

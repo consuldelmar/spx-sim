@@ -105,3 +105,32 @@ Backtest walk-forward completo con aprendizaje online y búsqueda nocturna (`res
 - Seguir a EE. UU. a las 15:45 tiene un pequeño beneficio bruto, pero el spread se lo come.
 
 **Conclusión:** con datos públicos de precios, mercados nocturnos y patrones, no hay en el IBEX una ventaja intradía que supere el spread de un CFD. El apalancamiento (3x o 5x) solo multiplica el resultado. Es la misma conclusión que con el SPY.
+
+## 2026-12-06 · Momentum intradía "zona de ruido" + meta-aprendizaje (SPY)
+
+**Base:** estrategia publicada de Zarattini, Aziz y Barbon (2024).
+
+- Bandas = apertura (o cierre de ayer) ± el movimiento medio a esa misma hora en los últimos 14 días.
+- Solo se mira a HH:00 y HH:30, a partir de las 10:00 (los primeros 30 min se ignoran).
+- Ruptura de la banda: largo o corto. Stop dinámico en la banda o en el VWAP. Se cierra al cierre.
+- Con nuestros costes (1 punto de CFD) y 3x: +418 € entre 2020 y 2026, pero 2024–26 en negativo (−144 €). Gana el 37 % de las operaciones y las ganancias vienen de pocos días de tendencia.
+- En el IBEX no funciona: −4.099 € entre 2018 y 2026.
+
+**Meta-aprendizaje** (`research/noise_meta.py`):
+
+- Una regresión logística aprende de los aciertos y errores pasados de la estrategia, reentrenada cada mes solo con operaciones anteriores. Usa 16 variables en el momento de la ruptura: hora, σ relativa, cuánto supera la banda, gap, volatilidad, ayer, tendencia de 5 días, VIX, distancia al VWAP, nº de entrada del día, día de la semana, primeros 30 min y movimiento desde la apertura.
+- Solo se toma la ruptura si la probabilidad de acierto es ≥ 0,35 (la tasa base es 0,37).
+- **Fuga detectada y corregida:** una primera versión usaba el rendimiento del propio día como si fuera el de ayer y daba un Sharpe de 6–7. Al corregirlo:
+
+| Coste | Filtro | 2021–23 | 2024–26 |
+|---|---|---|---|
+| 1 punto | ninguno | +547 € | −141 € |
+| 1 punto | logística 0,30 | +805 € | +69 € |
+| 1 punto | logística 0,35 | +586 € | +248 € |
+| 1 punto | LightGBM 0,35 | +470 € | +240 € |
+| 0,5 puntos (XTB) | logística 0,35 | +836 € | +314 € |
+
+- **Con 1 punto, logística 0,35 y 3x, por año:** 2020 +15 €, 2021 +59, 2022 +343, 2023 +185, 2024 +132, 2025 +88, 2026 +28.
+- **Positivo todos los años.** Caída máxima de 132 € y peor semana de −87 €. Semanas en positivo: 40–56 %. Meses en positivo: 42–67 %.
+
+**Conclusión:** es lo único probado que es positivo en todos los años y en el periodo posterior a la publicación. El beneficio es modesto (~0,5 €/día a 3x) y no llega semana a semana: depende de pocos días de tendencia.

@@ -23,6 +23,7 @@ START_CAPITAL = 1000.0
 THR = 0.35
 LOOKBACK = 14
 HALF = C.HALF_SPREAD_SPY
+HALF_FRAC = None   # solo investigación: medio spread como fracción del precio (en vivo se usa HALF)
 CHECKS = list(range(30, 390, 30))      # minutos desde las 9:30 (fin de vela): 10:00 … 15:30
 SLOTS = list(range(5, 395, 5))         # fin de cada vela de 5 min
 MARGIN_STOP = 0.5
@@ -154,9 +155,13 @@ def _features(d, side, slot, price, band, vwap, s):
             side * (price / o - 1) / vol]
 
 
+def _h(price):
+    return price * HALF_FRAC if HALF_FRAC else HALF
+
+
 def _close_real(d, price, t, reason):
     r = d["real"]
-    ex = price - r["side"] * HALF
+    ex = price - r["side"] * _h(price)
     pnl = r["side"] * r["qty"] * (ex - r["entry"])
     d["cash"] += pnl
     fx = d.get("fx", 1.0)
@@ -167,8 +172,42 @@ def _close_real(d, price, t, reason):
     d["real"] = None
 
 
+# Reglas de salida (validadas en research/; ver NOTAS.md)
+EXIT = {
+    "trail": "vwap_band",   # stop dinámico: "vwap_band" (máx/mín de banda y VWAP), "band" o "none"
+    "trail_every": 30,      # 30 = se revisa a HH:00/HH:30; 5 = en cada vela de 5 min
+    "sl_k": 0.0,            # stop loss fijo a k·σ de la entrada (0 = sin stop fijo), tocado dentro de la vela
+    "tp_k": 0.0,            # take profit a k·σ de la entrada (0 = sin take profit)
+}
+
+
+def _exit_base(d, price, t_end, reason):
+    base = d["base"]
+    sd = base["side"]
+    base["ret"] = sd * ((price - sd * _h(price)) - base["e"]) / base["e"]
+    base["reason"] = reason
+    d["done"].append(base)
+    d["base"] = None
+    if d["real"]:
+        _close_real(d, price, t_end, reason)
+
+
+def _trail_hit(d, base, slot, price, vwap):
+    s = d["sigma"].get(str(slot))
+    if s is None or EXIT["trail"] == "none":
+        return False
+    o, p = d["o"], d["ctx"]["p"]
+    ub, lb = max(o, p) * (1 + s), min(o, p) * (1 - s)
+    sd = base["side"]
+    if EXIT["trail"] == "band":
+        st = ub if sd > 0 else lb
+    else:
+        st = max(ub, vwap) if sd > 0 else min(lb, vwap)
+    return (price - st) * sd < 0
+
+
 def process_bar(d, b, model):
-    """Procesa una vela de 5 min cerrada (en orden). Las decisiones se toman solo a HH:00 y HH:30."""
+    """Procesa una vela de 5 min cerrada (en orden). Las entradas solo se deciden a HH:00 y HH:30."""
     if d["o"] is None:
         d["o"] = b["o"]
     slot = int((b["t"] + 300 - d["open_t"]) // 60)
@@ -177,28 +216,41 @@ def process_bar(d, b, model):
     d["pv"] += tp * b["v"]; d["vv"] += b["v"]
     d["closes"][str(slot)] = b["c"]
     t_end = b["t"] + 300
+    price = b["c"]
+    vwap = d["pv"] / d["vv"] if d["vv"] > 0 else price
     r = d["real"]
     if r:  # cierre forzoso por margen (pérdida del 50 % del capital)
         liq = r["entry"] * (1 - r["side"] * MARGIN_STOP / LEV)
         if (b["l"] <= liq) if r["side"] > 0 else (b["h"] >= liq):
             _close_real(d, liq, t_end, "margen")
+    base = d["base"]
+    if base and base["t"] < t_end:
+        sd = base["side"]
+        # stop loss / take profit fijos, tocados dentro de la vela (si se tocan ambos, se asume el stop)
+        if base.get("sl") is not None:
+            if (b["o"] - base["sl"]) * sd <= 0:
+                return _exit_base(d, b["o"], t_end, "stop_loss") or _entries(d, b, model, slot, price, vwap, t_end)
+            if ((b["l"] if sd > 0 else b["h"]) - base["sl"]) * sd <= 0:
+                _exit_base(d, base["sl"], t_end, "stop_loss")
+        if d["base"] and base.get("tp") is not None:
+            if (b["o"] - base["tp"]) * sd >= 0:
+                _exit_base(d, b["o"], t_end, "take_profit")
+            elif ((b["h"] if sd > 0 else b["l"]) - base["tp"]) * sd >= 0:
+                _exit_base(d, base["tp"], t_end, "take_profit")
+        if d["base"] and EXIT["trail_every"] == 5 and slot < 390 and _trail_hit(d, d["base"], slot, price, vwap):
+            _exit_base(d, price, t_end, "stop_vwap_banda")
+    _entries(d, b, model, slot, price, vwap, t_end)
+
+
+def _entries(d, b, model, slot, price, vwap, t_end):
     if slot not in CHECKS or str(slot) not in d["sigma"]:
         return
     s = d["sigma"][str(slot)]
     o, p = d["o"], d["ctx"]["p"]
     ub, lb = max(o, p) * (1 + s), min(o, p) * (1 - s)
-    price = b["c"]
-    vwap = d["pv"] / d["vv"] if d["vv"] > 0 else price
     base = d["base"]
-    if base:
-        sd = base["side"]
-        st = max(ub, vwap) if sd > 0 else min(lb, vwap)
-        if (price - st) * sd < 0:
-            base["ret"] = sd * ((price - sd * HALF) - base["e"]) / base["e"]
-            d["done"].append(base)
-            d["base"] = None
-            if d["real"]:
-                _close_real(d, price, t_end, "stop_vwap_banda")
+    if base and EXIT["trail_every"] == 30 and base["t"] < t_end and _trail_hit(d, base, slot, price, vwap):
+        _exit_base(d, price, t_end, "stop_vwap_banda")
     if d["base"] is None:
         sd = 1 if price > ub else (-1 if price < lb else 0)
         if sd:
@@ -206,12 +258,14 @@ def process_bar(d, b, model):
             x = _features(d, sd, slot, price, band, vwap, s)
             pr = prob(model, x)
             take = pr is None or pr >= THR
-            d["base"] = {"side": sd, "e": price + sd * HALF, "x": [round(v, 6) for v in x], "p": pr, "t": t_end}
+            e = price + sd * _h(price)
+            d["base"] = {"side": sd, "e": e, "x": [round(v, 6) for v in x], "p": pr, "t": t_end,
+                         "sl": (price - sd * EXIT["sl_k"] * s * price) if EXIT["sl_k"] > 0 else None,
+                         "tp": (price + sd * EXIT["tp_k"] * s * price) if EXIT["tp_k"] > 0 else None}
             d["n_ent"] += 1
             d["breakouts"].append({"t": t_end, "side": sd, "p": None if pr is None else round(pr, 4),
                                    "tomada": take, "price": round(price, 3)})
             if take and d["real"] is None:
-                e = price + sd * HALF
                 d["real"] = {"side": sd, "entry": e, "qty": d["cash"] * LEV / e, "t": t_end,
                              "p": None if pr is None else round(pr, 4), "eq0": d["cash"]}
 
@@ -219,7 +273,7 @@ def process_bar(d, b, model):
 def settle(d, last_close, t_close):
     if d["base"]:
         base = d["base"]
-        base["ret"] = base["side"] * ((last_close - base["side"] * HALF) - base["e"]) / base["e"]
+        base["ret"] = base["side"] * ((last_close - base["side"] * _h(last_close)) - base["e"]) / base["e"]
         d["done"].append(base); d["base"] = None
     if d["real"]:
         _close_real(d, last_close, t_close, "cierre_dia")
@@ -247,14 +301,14 @@ def train(rows, before_date):
 
 
 # ------------------------------------------------------------------ repetición histórica (calentamiento)
-def replay(days, vix, walk_start="2021-01", capital=START_CAPITAL, log=None):
+def replay(days, vix, walk_start="2021-01", capital=START_CAPITAL, log=None, rows_init=None):
     """days: lista ordenada de (fecha, velas RTH del día); vix: {fecha: cierre}.
 
     Recorre la historia exactamente como en vivo: reentreno mensual con las rupturas anteriores,
     filtro, capital compuesto. Devuelve (resúmenes diarios, operaciones, filas de aprendizaje, perfiles, modelo).
     """
     vdates = sorted(vix)
-    prof, rows, summaries, trades = [], [], [], []
+    prof, rows, summaries, trades = [], list(rows_init or []), [], []
     model, month = None, None
     import bisect
     for date, bars in days:

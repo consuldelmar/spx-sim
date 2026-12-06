@@ -134,3 +134,30 @@ Backtest walk-forward completo con aprendizaje online y búsqueda nocturna (`res
 - **Positivo todos los años.** Caída máxima de 132 € y peor semana de −87 €. Semanas en positivo: 40–56 %. Meses en positivo: 42–67 %.
 
 **Conclusión:** es lo único probado que es positivo en todos los años y en el periodo posterior a la publicación. El beneficio es modesto (~0,5 €/día a 3x) y no llega semana a semana: depende de pocos días de tendencia.
+
+
+## 2026-12-06 · Momentum con 14 años (S&P 500 2012–2026): salidas y memoria del filtro
+
+**Datos:** CFD del S&P 500 de Dukascopy, velas de 5 min del 19/01/2012 al 04/12/2026 (3.739 sesiones), y VIX de CBOE desde 1990. El motor es el mismo que en vivo (`bot/momentum.py`), con un coste proporcional equivalente a 1 punto con el S&P en 6.800.
+
+**El CFD no es un sustituto perfecto del SPY para esta estrategia:** en los días comunes la correlación diaria es de 0,72 y rinde un ~35 % menos. Probablemente se debe al VWAP con volumen de ticks y a la apertura del CFD.
+
+**Ventaja bruta por operación** (sin filtro, sin apalancar):
+
+| Periodo | Antes de costes | Después de costes |
+|---|---|---|
+| 2012–2019 | +0,013 % | −0,002 % (≈ 0) |
+| 2020–2026 | +0,027 % | +0,013 % |
+
+Por nivel de VIX no hay un patrón que se repita en los dos periodos.
+
+**Rejilla de 45 salidas** (`research/exit_grid.py`), cada una con y sin filtro; elegida con 2012–19 y confirmada con 2020–26:
+
+- Variantes probadas: stop dinámico VWAP/banda, solo banda o ninguno; revisión cada 30 o cada 5 min; stop loss fijo a 0, 0,5 o 1 σ; take profit a 0, 1,5 o 3 σ.
+- En el CFD, las mejores de 2012–19 llevan **stop loss fijo a 1σ** (Sharpe 0,43–0,50, +6–8 % anual a 5x). La configuración actual pierde en 2012–19 (−3,4 % anual).
+- **En el SPY real 2020–26 la configuración actual sigue siendo la mejor:** x4,04, Sharpe 0,99, 7/7 años positivos, caída máx. −19,9 %.
+- Las alternativas con stop loss de 1σ quedan en x1,87–3,23, con 2024–26 en negativo, y la de revisar cada 5 min queda en x1,16. **No se cambia ninguna salida.**
+
+**Memoria del filtro con 2012–2020 (1.640 rupturas del CFD):** empeora el SPY 2021–26 (x2,2 frente a x3,94; Sharpe 0,72 frente a 1,04). **No se añade.**
+
+**Conclusión:** el algoritmo en vivo ya es la versión mejor respaldada. Con más historia baja la confianza: en mercados tranquilos como los de 2012–2019 esta estrategia probablemente no habría ganado, o habría perdido poco a poco. Su ventaja aparece en los regímenes con más volatilidad, como el de 2020–2026.

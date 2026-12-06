@@ -1,0 +1,68 @@
+name: Investigación IBEX (descargar datos)
+on:
+  workflow_dispatch:
+    inputs:
+      accion:
+        description: "descargar | borrar"
+        default: "descargar"
+      desde:
+        description: "Fecha inicial"
+        default: "2018-01-01"
+permissions:
+  contents: write
+jobs:
+  cleanup:
+    if: ${{ inputs.accion == 'borrar' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: git push origin --delete research-ibex-data || true
+  fetch:
+    if: ${{ inputs.accion != 'borrar' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Datos diarios (Yahoo) – KOSPI, Nikkei, S&P 500, IBEX, VIX, DAX, Hang Seng
+        continue-on-error: true
+        run: |
+          pip install -q yfinance
+          python3 - <<'PY'
+          import yfinance as yf
+          for t in ["^KS11", "^N225", "^GSPC", "^IBEX", "^VIX", "^GDAXI", "^HSI", "EURUSD=X"]:
+              try:
+                  df = yf.download(t, start="${{ inputs.desde }}", interval="1d", progress=False, auto_adjust=False)
+                  df.to_csv(f"daily_{t.replace('^','').replace('=','')}.csv")
+                  print(t, len(df))
+              except Exception as e:
+                  print("fallo", t, e)
+          for t in ["^IBEX"]:
+              df = yf.download(t, period="60d", interval="5m", progress=False, auto_adjust=False)
+              df.to_csv("yahoo_IBEX_5m.csv"); print("IBEX 5m", len(df))
+          PY
+      - name: Velas intradía (Dukascopy)
+        run: |
+          set -x
+          for spec in "espidxeur m5" "deuidxeur m5" "usa500idxusd m5" "jpnidxjpy h1" "hkgidxhkd h1"; do
+            set -- $spec
+            npx -y dukascopy-node@1.52.0 -i $1 -from ${{ inputs.desde }} -to $(date -u +%Y-%m-%d) -t $2 -f csv -v \
+              --directory dk --file-name $1_$2 --batch-size 15 --batch-pause 300 --retries 5 --cache || echo "FALLO $1"
+          done
+          ls -la dk daily_* || true
+      - name: Publicar en rama temporal
+        run: |
+          tar czf ibex_data.tgz dk daily_*.csv yahoo_IBEX_5m.csv 2>/dev/null || tar czf ibex_data.tgz dk
+          ls -la ibex_data.tgz
+          git config user.name "spx-sim-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan research-ibex-data
+          git rm -rq --cached .
+          git add -f ibex_data.tgz
+          git commit -qm "datos IBEX"
+          git push -qf origin research-ibex-data

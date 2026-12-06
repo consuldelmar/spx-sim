@@ -4,7 +4,18 @@ Simulación **sin dinero real** de un agente que opera SPY (el ETF que replica e
 
 **Web:** https://consuldelmar.github.io/spx-sim/
 
-## Cómo funciona
+## Modos
+
+### Momentum (5x, capital compuesto) — `bot/momentum.py`, `bot/mom_run.py`
+
+- "Zona de ruido" (Zarattini, Aziz y Barbon, 2024): las bandas son la apertura (o el cierre de ayer) ± el movimiento medio a esa hora en los últimos 14 días.
+- A las :00 y :30, desde las 10:00 NY, entra a favor si el precio sale de la zona. Stop en el VWAP o la banda; cierre al final del día.
+- Filtro: una regresión logística (en Python puro), reentrenada cada mes con todas las rupturas pasadas, solo deja operar si la probabilidad de acierto es ≥ 0,35.
+- Empieza con 1.000 € y cada día opera con el capital del cierre anterior, a 5x. Cierre forzoso si una operación pierde el 50 %.
+- VIX diario de CBOE (si falla, Yahoo).
+- Simulación histórica (ago 2020 – dic 2026, spread de 1 punto): 1.000 € → ~3.600 €, positivo todos los años salvo 2026 (≈ −3 %). Gana ~40 % de las operaciones y cierran en positivo ~45 % de las semanas. Detalles en `research/NOTAS.md`.
+
+### Conservador (3x, 1.000 € nuevos cada día)
 
 Dos estrategias sobre el mismo capital diario (1.000 €, apalancamiento 3x):
 
@@ -15,7 +26,7 @@ Dos estrategias sobre el mismo capital diario (1.000 €, apalancamiento 3x):
 |---|---|---|
 | `tick.yml` | cada 5 min, lunes a viernes, 15:30–22:00 (Madrid) | Lee precio y velas (Alpaca, IEX), decide, gestiona stops y aprende de cada predicción resuelta. |
 | `nightly.yml` | 23:40 (Madrid), días laborables | Liquida el día, reentrena el modelo y prueba ~250 combinaciones de parámetros sobre los últimos 15 días **con las predicciones que el modelo hizo en su momento**; mueve los parámetros un 40 % hacia la mejor. |
-| `warmup.yml` | manual | Repasa ~1 año de historia real como si lo viviera. |
+| `warmup.yml` | manual | Repasa historia real como si la viviera (modo `conservador`: ~1 año; modo `momentum`: desde 2020). |
 | `research.yml` | manual | Descarga datos para investigación (rama temporal) o la borra. |
 
 Costes: spread de un CFD del S&P 500, 1 punto por operación completa (eToro ~1; XTB ~0,4–0,6), sin comisión ni financiación nocturna (no se mantiene de un día a otro). Si en una vela se tocan stop y objetivo, se asume lo peor.

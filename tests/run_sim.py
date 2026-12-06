@@ -7,6 +7,8 @@ from tests import fake
 import bot.run as R
 import bot.data as D
 R.Alpaca = fake.FakeAlpaca
+import bot.mom_run as MR
+MR.vix_history = fake.fake_vix
 R.fx_today = lambda fallback=1.08: 1.05
 R.fx_series = lambda a, b, fallback=1.08: {}
 

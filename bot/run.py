@@ -151,6 +151,24 @@ def settle(state, client, now):
 def tick():
     client = Alpaca()
     clock = client.clock()
+    try:
+        _tick_conservative(client, clock)
+    finally:
+        _momentum(client, clock)
+
+
+def _momentum(client, clock, nightly=False):
+    from . import mom_run
+    try:
+        mom_run.tick(client, clock, clock["now"], nightly=nightly)
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        traceback.print_exc()
+        log("Error en el modo momentum:", e)
+        raise
+
+
+def _tick_conservative(client, clock):
     now = clock["now"]
     state = load_state()
     if not state.get("warmed"):
@@ -201,6 +219,13 @@ def tick():
 def nightly():
     client = Alpaca()
     clock = client.clock()
+    try:
+        _nightly_conservative(client, clock)
+    finally:
+        _momentum(client, clock, nightly=True)
+
+
+def _nightly_conservative(client, clock):
     now = clock["now"]
     state = load_state()
     if not state.get("warmed"):
@@ -238,6 +263,10 @@ if __name__ == "__main__":
         tick()
     elif cmd == "nightly":
         nightly()
+    elif cmd == "warmup_momentum":
+        from . import mom_run
+        cl = Alpaca(); ck = cl.clock()
+        st = mom_run.warmup(cl, ck["now"]); mom_run.save(st, rows_dirty=True); mom_run.publish(st, ck["now"], ck["is_open"])
     elif cmd == "warmup":
         warmup_cmd(force=len(sys.argv) > 2 and sys.argv[2] == "force")
     else:

@@ -6,6 +6,9 @@ on:
         description: "Repetir aunque ya esté calentado (borra el modelo aprendido)"
         type: boolean
         default: false
+      modo:
+        description: "conservador | momentum"
+        default: "conservador"
 permissions:
   contents: write
 concurrency:
@@ -21,6 +24,11 @@ jobs:
         env:
           ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
-        run: python3 -m bot.run warmup ${{ inputs.force && 'force' || '' }}
+        run: |
+          if [ "${{ inputs.modo }}" = "momentum" ]; then
+            python3 -m bot.run warmup_momentum
+          else
+            python3 -m bot.run warmup ${{ inputs.force && 'force' || '' }}
+          fi
       - name: Guardar estado
         run: .github/workflows/_commit.sh "calentamiento $(date -u +%Y-%m-%d)"

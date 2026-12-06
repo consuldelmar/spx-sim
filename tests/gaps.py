@@ -6,6 +6,8 @@ import os; os.environ["SPX_SIM_ROOT"] = "/tmp/spx-sim-gaps"
 from tests import fake
 import bot.run as R, bot.data as D
 R.Alpaca = fake.FakeAlpaca
+import bot.mom_run as MR
+MR.vix_history = fake.fake_vix
 R.fx_today = lambda fallback=1.08: 1.05
 R.fx_series = lambda a, b, fallback=1.08: {}
 at = lambda d, h, m: int(datetime(2026, 12, d, h, m, tzinfo=D.ET).timestamp())

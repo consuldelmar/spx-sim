@@ -53,3 +53,12 @@ class FakeAlpaca:
         bs = self.bars(datetime.fromtimestamp(n - 86400, ET), datetime.fromtimestamp(n, ET))
         b = [x for x in bs if x["t"] <= n]
         return (b[-1]["o"] if b else 600.0), n
+
+
+def fake_vix():
+    from datetime import date, timedelta
+    out, d = {}, date(2020, 1, 1)
+    while d <= date(2027, 1, 1):
+        out[d.isoformat()] = 18.0 + (d.toordinal() % 7)
+        d += timedelta(days=1)
+    return out

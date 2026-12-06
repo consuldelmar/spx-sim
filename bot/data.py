@@ -195,3 +195,33 @@ def days_ago(n):
 
 __all__ = ["Alpaca", "ET", "et_date", "et_dt", "fx_today", "fx_series", "fx_for",
            "aggregate_daily", "group_by_day", "default_close", "day_open_ts", "days_ago", "date"]
+
+
+# ---------------- VIX (cierre diario) ----------------
+def vix_history():
+    """{AAAA-MM-DD: cierre}. Fuente oficial CBOE; si falla, Yahoo."""
+    import csv, io
+    try:
+        req = urllib.request.Request("https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv",
+                                     headers={"User-Agent": "Mozilla/5.0 spx-sim"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            txt = r.read().decode()
+        out = {}
+        for row in csv.DictReader(io.StringIO(txt)):
+            d = row.get("DATE") or row.get("Date")
+            if not d:
+                continue
+            if "/" in d:
+                m, dd, y = d.split("/")
+                d = f"{y}-{int(m):02d}-{int(dd):02d}"
+            out[d] = float(row.get("CLOSE") or row.get("Close"))
+        if out:
+            return out
+    except Exception:  # noqa: BLE001
+        pass
+    r = _get("https://query1.finance.yahoo.com/v8/finance/chart/%5EVIX?range=10y&interval=1d",
+             {"User-Agent": "Mozilla/5.0"})
+    res = r["chart"]["result"][0]
+    closes = res["indicators"]["quote"][0]["close"]
+    return {datetime.fromtimestamp(t, ET).date().isoformat(): float(c)
+            for t, c in zip(res["timestamp"], closes) if c is not None}

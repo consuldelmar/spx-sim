@@ -106,7 +106,8 @@ footer{max-width:1100px;margin:0 auto;padding:10px 16px 30px;color:var(--ink2);f
   <div class="card">
     <h2>Zona de ruido de hoy</h2>
     <p class="note">Las líneas discontinuas marcan el movimiento normal a cada hora (media de 14 días). Fuera de ellas puede haber un día de tendencia. Se revisa a las :00 y :30 (hora de Madrid en el eje). ▲/▼ ruptura tomada · △/▽ ruptura descartada por el filtro · ✕ salida.</p>
-    <div class="chart"><canvas id="cMom"></canvas></div>
+    <div class="empty" id="mNoDay">Las bandas del día aparecen al abrir Wall Street (15:30 hora de Madrid); la primera revisión es a las 16:00.</div>
+    <div class="chart" id="mChartWrap"><canvas id="cMom"></canvas></div>
   </div>
   <div class="card">
     <h2>Rupturas de hoy</h2>
@@ -495,6 +496,8 @@ function renderMomentum(){
   const tot = (d && !d.settled ? d.equity : cap) - st;
   $('#mTot').textContent = `${eur(tot)} (${pct(100*tot/st,1)})`; $('#mTot').className = cls(tot);
   $('#mThr').textContent = nf(100*(L.thr||0.35),0);
+  $('#mNoDay').style.display = d ? 'none' : ''; $('#mChartWrap').style.display = d ? '' : 'none';
+  if(!d) $('#mBreaks').innerHTML = '<div class="empty">Sin día en curso.</div>';
   if(d){
     const dp = d.equity - d.start;
     $('#mDayLbl').textContent = d.settled ? `Último día (${d.date.split('-').reverse().join('/')})` : 'Hoy';

@@ -94,7 +94,7 @@ jobs:
           if [ "${MODO}" != "lento" ] && [ $pasado -lt 270 ]; then
             espera=$((270 - pasado)); echo "Sin espera configurada en 'pausa': espero ${espera}s"; sleep $espera
           fi
-          # ejecuciones atascadas en cola más de 15 min: se cancelan
+          # ejecuciones atascadas en cola más de 15 min: se intentan cancelar y no cuentan como cadena activa
           for id in $(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/tick.yml/runs?per_page=20" \
             --jq "[.workflow_runs[] | select(.id != ${GITHUB_RUN_ID}) | select(.status==\"queued\" or .status==\"pending\" or .status==\"requested\") | select((now - (.created_at|fromdateiso8601)) > 900) | .id] | .[]"); do
             echo "Cancelo la ejecución atascada $id"; gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/runs/$id/cancel" || true
@@ -102,7 +102,7 @@ jobs:
           sleep 5
           # evitar cadenas duplicadas: si ya hay otra ejecución pendiente o en curso, no lanzo otra
           otras=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/tick.yml/runs?per_page=20" \
-            --jq "[.workflow_runs[] | select(.id != ${GITHUB_RUN_ID}) | select(.status==\"queued\" or .status==\"waiting\" or .status==\"pending\" or .status==\"requested\" or .status==\"in_progress\")] | length")
+            --jq "[.workflow_runs[] | select(.id != ${GITHUB_RUN_ID}) | select(.status==\"waiting\" or .status==\"in_progress\" or ((.status==\"queued\" or .status==\"pending\" or .status==\"requested\") and (now - (.created_at|fromdateiso8601)) < 900))] | length")
           if [ "$otras" != "0" ]; then echo "Ya hay $otras ejecución(es) en cola: no lanzo otra"; exit 0; fi
           gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/workflows/tick.yml/dispatches" -f ref=main
           echo "Siguiente ejecución lanzada"

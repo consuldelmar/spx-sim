@@ -12,12 +12,14 @@ permissions:
   pages: write
   id-token: write
   actions: write
-concurrency:
-  group: spx-sim
-  cancel-in-progress: false
+# Exclusión mutua solo en el trabajo "tick" (no en toda la ejecución): la siguiente ejecución se lanza
+# cuando el "tick" anterior ya ha terminado, así no queda en cola esperando (el 7/12 una quedó atascada 3 h).
 jobs:
   tick:
     runs-on: ubuntu-latest
+    concurrency:
+      group: spx-sim
+      cancel-in-progress: false
     timeout-minutes: 25
     outputs:
       modo: ${{ steps.reloj.outputs.modo }}
@@ -92,6 +94,12 @@ jobs:
           if [ "${MODO}" != "lento" ] && [ $pasado -lt 270 ]; then
             espera=$((270 - pasado)); echo "Sin espera configurada en 'pausa': espero ${espera}s"; sleep $espera
           fi
+          # ejecuciones atascadas en cola más de 15 min: se cancelan
+          for id in $(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/tick.yml/runs?per_page=20" \
+            --jq "[.workflow_runs[] | select(.id != ${GITHUB_RUN_ID}) | select(.status==\"queued\" or .status==\"pending\" or .status==\"requested\") | select((now - (.created_at|fromdateiso8601)) > 900) | .id] | .[]"); do
+            echo "Cancelo la ejecución atascada $id"; gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/runs/$id/cancel" || true
+          done
+          sleep 5
           # evitar cadenas duplicadas: si ya hay otra ejecución pendiente o en curso, no lanzo otra
           otras=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/tick.yml/runs?per_page=20" \
             --jq "[.workflow_runs[] | select(.id != ${GITHUB_RUN_ID}) | select(.status==\"queued\" or .status==\"waiting\" or .status==\"pending\" or .status==\"requested\" or .status==\"in_progress\")] | length")

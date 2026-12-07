@@ -389,7 +389,7 @@ function renderToday(){
     {type:'line',label:'P(sube)',data:pr,borderColor:css('--s1'),borderWidth:2,pointRadius:0,tension:0}]},
     options:{parsing:false,interaction:{mode:'nearest',axis:'x',intersect:false},
     scales:{x:axis({type:'linear',...xr,ticks:{callback:v=>fT.format(new Date(v*1000))},afterBuildTicks:hourTicks}),
-      y:axis({min:Math.max(0,Math.min(30,...pr.map(p=>p.y))-2),max:Math.min(100,Math.max(70,...pr.map(p=>p.y))+2),ticks:{callback:v=>v+' %'}})},
+      y:axis({min:Math.max(0,Math.floor((Math.min(30,...pr.map(p=>p.y))-2)/5)*5),max:Math.min(100,Math.ceil((Math.max(70,...pr.map(p=>p.y))+2)/5)*5),ticks:{callback:v=>Math.round(v)+' %'}})},
     plugins:{tooltip:{filter:c=>c.datasetIndex===2,callbacks:{title:it=>fT.format(new Date(it[0].parsed.x*1000)),label:c=>`P(sube): ${nf(c.parsed.y,1)} %`}}}}});
   $('#hoyTrades').innerHTML = tradeTable(d.trades.slice().reverse(), false) || '<div class="empty">Todavía ninguna operación hoy.</div>';
 }

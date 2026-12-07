@@ -66,6 +66,24 @@ Backtest walk-forward completo con aprendizaje online y búsqueda nocturna (`res
 - La validación de 15 meses quedó dentro de un régimen favorable y fue engañosa.
 - La reversión de cierre solo funcionó en 2025–2026: era un efecto de ese periodo, no algo duradero.
 
+## 2026-12-07 · ¿Hay patrones que se cumplan el 60-70 %?
+
+`research/patrones60.py`, SPY 2020-07 a 2026-12, 1 punto de spread, 3x, 1.000 €/día.
+
+| Patrón | Se cumple | Resultado 6 años | Años positivos |
+|---|---|---|---|
+| Hueco pequeño (0,1-0,3 %) se cierra; operar contra él, salir al cierre si no | 72 % (acierto 74 %) | −458 € | 1/7 |
+| Igual con stop 1:1 | 52 % | −133 € | 3/7 |
+| Dirección al azar, objetivo 0,2 % y stop 1 % | 69 % | −2.049 € | 0/7 |
+| Largo de apertura a cierre tras 3 días bajistas | 52 % | +350 € (148 días) | 4/7 |
+| Última media hora en la dirección de la primera | 43 % | −1.533 € | 0/7 |
+
+**Conclusiones:**
+
+- Los patrones de 60-70 % existen, pero el % alto sale de cobrar poco cuando aciertan y perder mucho cuando fallan (hueco: +0,17 % frente a −0,59 %). Un objetivo pequeño con stop grande da 69 % de acierto incluso al azar.
+- Lo que decide es acierto × ganancia media frente a fallo × pérdida media, después de costes. Ninguno lo supera de forma estable.
+- El rebote tras 3 días bajistas es lo único positivo, pero con pocos casos y solo 4 de 7 años: compatible con el azar.
+
 ## 2026-12-07 · Conservador: ¿take profit o sin take profit?
 
 Mismo backtest de 6 años (v2, 3x, 1 punto de spread), cambiando solo los valores de take profit que prueba la búsqueda nocturna (`GRID_tp_atr=…` / `FIX_tp_atr=…` en `research/backtest.py`).

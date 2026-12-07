@@ -19,7 +19,8 @@ def live(state, now, market_open):
             "date": d["date"], "fx": d["fx"], "open_t": d["open_t"], "close_t": d["close_t"],
             "settled": d["settled"], "price": price,
             "equity_eur": round(eq / d["fx"], 4),
-            "pnl_eur": round(eq / d["fx"] - C.DAILY_BUDGET_EUR, 4),
+            "pnl_eur": round(eq / d["fx"] - d.get("start_eur", C.DAILY_BUDGET_EUR), 4),
+            "start_eur": round(d.get("start_eur", C.DAILY_BUDGET_EUR), 4),
             "bars": d["bars"], "ticks": d["ticks"][-200:], "trades": tr["trades"],
             "position": None if not pos else {
                 "side": "long" if pos["side"] > 0 else "short", "entry": round(pos["entry"], 4),
@@ -40,6 +41,7 @@ def model(state, now):
         "history": state.get("params_history", [])[-250:], "pred_total": state.get("pred_total"),
         "samples": len(state.get("samples", [])), "warmup": state.get("warmup_info"),
         "eod_hist": state.get("eod_hist", [])[-60:],
+        "capital": round(state.get("capital", C.DAILY_BUDGET_EUR), 4), "compuesto": True,
         "config": {"budget_eur": C.DAILY_BUDGET_EUR, "leverage": C.LEVERAGE, "spread_points": C.SPREAD_POINTS, "label_mode": C.LABEL_MODE,
                    "search_days": C.SEARCH_DAYS},
     }

@@ -91,6 +91,7 @@ def warmup(client, now):
             f"acierto={summ['wins']}/{summ['n_trades']}  B&H={summ['bh_eur']:+.2f} €")
     state["day"] = None
     state["daily"] = daily_all[-80:]
+    state["capital"] = C.DAILY_BUDGET_EUR   # en vivo se empieza de nuevo con 1.000 €
     state["warmed"] = True
     state["warmup_info"] = {"from": replay[0] if replay else None, "to": replay[-1] if replay else None,
                             "days": len(replay), "ran_at": now}
@@ -196,7 +197,8 @@ def _tick_conservative(client, clock):
         fx = fx_today(fallback=state.get("last_fx", 1.08))
         state["last_fx"] = fx
         eng.start_day(today, fx, day_open_ts(today), clock["next_close"])
-        log(f"Nuevo día {today}: {C.DAILY_BUDGET_EUR:.0f} € = {C.DAILY_BUDGET_EUR * fx:.2f} $ (EUR/USD {fx:.4f})")
+        cap = state.get("capital", C.DAILY_BUDGET_EUR)
+        log(f"Nuevo día {today}: {cap:.2f} € = {cap * fx:.2f} $ (EUR/USD {fx:.4f})")
 
     d = state["day"]
     bars = [b for b in client.bars(_dt(now) - timedelta(days=5), _dt(now)) if b["t"] + C.BAR_SEC <= now]

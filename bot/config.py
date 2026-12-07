@@ -1,7 +1,7 @@
 """Configuración general del simulador SPX (SPY)."""
 
 SYMBOL = "SPY"
-DAILY_BUDGET_EUR = 1000.0         # capital nuevo cada día
+DAILY_BUDGET_EUR = 1000.0         # capital inicial (después, cada día opera con lo que acabó el anterior)
 BAR_SEC = 300                      # velas de 5 minutos
 LEVERAGE = 3.0                     # apalancamiento (3x como UPRO/SPXL; 5x = cambiar este número)
 MARGIN_STOP = 0.5                  # cierre forzoso si una operación pierde el 50 % del capital del día

@@ -83,7 +83,7 @@ footer{max-width:1100px;margin:0 auto;padding:10px 16px 30px;color:var(--ink2);f
 <body>
 <header>
   <h1>SPX Sim · agente autónomo</h1>
-  <div class="sub">Simulación sin dinero real sobre SPY (réplica del S&amp;P 500) con dos agentes autónomos que aprenden de sus aciertos y errores: <b>Momentum</b> (5x, capital compuesto desde 1.000 €) y <b>Conservador</b> (<span class="levtxt">3x</span>, 1.000 € nuevos cada día).</div>
+  <div class="sub">Simulación sin dinero real sobre SPY (réplica del S&amp;P 500) con dos agentes autónomos que aprenden de sus aciertos y errores: <b>Momentum</b> (5x, capital compuesto desde 1.000 €) y <b>Conservador</b> (<span class="levtxt">3x</span>, capital compuesto desde 1.000 €).</div>
   <div class="status"><span class="dot" id="dot"></span><span id="status">Cargando…</span></div>
 </header>
 <nav><div class="in">
@@ -199,12 +199,12 @@ footer{max-width:1100px;margin:0 auto;padding:10px 16px 30px;color:var(--ink2);f
   <div class="grid2" style="margin-top:12px">
     <div class="card">
       <h2>Resultado de cada día</h2>
-      <p class="note">Ganancia o pérdida sobre los 1.000 € del día.</p>
+      <p class="note">Ganancia o pérdida del día, en % del capital con que empezó.</p>
       <div class="chart"><canvas id="cDays"></canvas></div>
     </div>
     <div class="card">
-      <h2>Acumulado: agente frente a comprar y mantener (mismo apalancamiento)</h2>
-      <p class="note">Suma de los resultados diarios (cada día empieza con 1.000 €).</p>
+      <h2>Capital: agente frente a comprar y mantener (mismo apalancamiento)</h2>
+      <p class="note">Empezando con 1.000 € y operando cada día con lo que se tenía al cierre del anterior.</p>
       <div class="legend"><span><i style="background:var(--s1)"></i>Agente</span><span><i style="background:var(--s2)"></i>Comprar y mantener</span></div>
       <div class="chart"><canvas id="cCum"></canvas></div>
     </div>
@@ -264,13 +264,13 @@ footer{max-width:1100px;margin:0 auto;padding:10px 16px 30px;color:var(--ink2);f
   <div class="card">
     <h2>Cómo funciona</h2>
     <p><b>Modo momentum (5x, capital compuesto).</b> Basado en un estudio académico sobre el SPY (Zarattini, Aziz y Barbon, 2024). Cada día calcula cuánto se suele mover el SPY a cada hora (media de los últimos 14 días): esa es la "zona de ruido". Ignora los primeros 30 minutos y, a las :00 y :30, si el precio sale de la zona, entra a favor (largo si rompe por arriba, corto si rompe por abajo), con un stop que sigue al VWAP o a la banda, y cierra al final del día. Gana pocas veces (≈40 %), pero los días de tendencia compensan. Encima, un filtro aprende de todas las rupturas pasadas y su resultado (hora, fuerza de la ruptura, gap, volatilidad, VIX, día anterior…) y solo opera las que tienen al menos un 35 % de probabilidad de acierto. Se reentrena cada mes. Empieza con 1.000 € y cada día opera con lo que tenía al cierre del anterior, a 5x, con cierre forzoso si una operación perdiera el 50 %.</p>
-    <p><b>Modo conservador (3x, 1.000 € nuevos cada día).</b></p>
+    <p><b>Modo conservador (3x, capital compuesto desde 1.000 €).</b></p>
     <p>Cada 5 minutos, mientras Wall Street está abierto (15:30–22:00 hora de Madrid), un proceso automático en GitHub descarga el precio de SPY y sus velas de 5 minutos (Alpaca, datos IEX en tiempo real) y aplica dos estrategias:</p>
     <p><b>1. Intradía (15:35–21:40).</b> Calcula 13 señales (tendencia de los últimos días, apertura frente al cierre anterior, máximos y mínimos de ayer y de hoy, VWAP, medias, RSI, impulso, volumen y hora) y un modelo estima la probabilidad de que el precio toque antes un objetivo arriba que uno abajo (±1,5 veces el movimiento típico de 5 min) en la próxima hora. Solo entra si esa ventaja supera el umbral aprendido <i>más</i> lo que se comería el spread, así que cuando el mercado se mueve poco opera menos. Cada operación lleva stop loss, take profit y stop dinámico; cierra si la señal se gira y siempre a las 21:40.</p>
     <p><b>2. Reversión de final de sesión (21:40–22:00).</b> Apuesta contra el movimiento del día durante los últimos 20 minutos y cierra al cierre. En 15 meses de datos, el último tramo fue en contra del día más veces de las que fue a favor, tanto en el periodo usado para diseñar como en el de prueba. El agente la sigue en la sombra todos los días y solo la usa si sus últimos 40 días suman positivo.</p>
     <p><b>Aprendizaje.</b> Cada predicción se comprueba cuando se resuelve y corrige el modelo al momento. Cada noche se reentrena con toda la memoria (lo reciente pesa más) y prueba ~250 combinaciones de stop, take profit, umbral y stop dinámico sobre los últimos 15 días, usando las predicciones que el modelo hizo <i>en su momento</i> (no las de un modelo que ya ha visto esos días, que engañarían). Los parámetros se mueven solo un 40 % hacia la mejor combinación.</p>
     <p><b>Calentamiento.</b> Antes del primer día en vivo, el agente repasó ~1 año de historia real como si lo viviera, aprendiendo igual que lo hará en vivo. Esos resultados se muestran aparte.</p>
-    <p><b>Supuestos.</b> 1.000 € nuevos cada día (convertidos a dólares al cambio del BCE), apalancamiento <span class="levtxt">3x</span> (como un CFD sobre el S&amp;P 500 o los fondos UPRO/SPXL; cierre forzoso si una operación perdiera el 50 % del capital), sin posiciones de un día para otro. Coste: el spread de un CFD del S&amp;P 500, <span id="spreadtxt">1 punto</span> por operación completa (eToro ~1 punto; XTB ~0,4–0,6), sin comisiones ni financiación nocturna porque no se mantiene de un día a otro. Si dentro de una vela se tocan el stop y el objetivo, se asume lo peor.</p>
+    <p><b>Supuestos.</b> Empieza con 1.000 € y cada día opera con lo que tenía al cierre del anterior (convertido a dólares al cambio del BCE), apalancamiento <span class="levtxt">3x</span> (como un CFD sobre el S&amp;P 500 o los fondos UPRO/SPXL; cierre forzoso si una operación perdiera el 50 % del capital), sin posiciones de un día para otro. Coste: el spread de un CFD del S&amp;P 500, <span id="spreadtxt">1 punto</span> por operación completa (eToro ~1 punto; XTB ~0,4–0,6), sin comisiones ni financiación nocturna porque no se mantiene de un día a otro. Si dentro de una vela se tocan el stop y el objetivo, se asume lo peor.</p>
     <p class="note">Es una simulación con fines de prueba. Resultados pasados o simulados no garantizan resultados futuros.</p>
   </div>
 </section>
@@ -334,7 +334,7 @@ function renderToday(){
   $('#dot').classList.toggle('on', !!open);
   $('#status').textContent = L ? `${open?'Mercado abierto':'Mercado cerrado'} · actualizado ${fDT.format(new Date(L.updated*1000))}` : 'Sin datos todavía';
   if(!d){ $('#hoyDate').textContent='Aún no ha operado ningún día en vivo'; return; }
-  const bh = d.bars.length ? BUDGET()*LEV()*(d.bars[d.bars.length-1][4]/d.bars[0][1]-1) : null;
+  const bh = d.bars.length ? (d.start_eur ?? BUDGET())*LEV()*(d.bars[d.bars.length-1][4]/d.bars[0][1]-1) : null;
   $('#hoyDate').textContent = `${d.settled?'Resultado del':'Hoy,'} ${d.date.split('-').reverse().join('/')}`;
   $('#hoyPnl').textContent = eur(d.pnl_eur); $('#hoyPnl').className='big '+cls(d.pnl_eur);
   $('#hoyEq').textContent = nf(d.equity_eur)+' €';
@@ -406,15 +406,21 @@ function tradeTable(tr, withDate){
 
 /* ---------------- RESULTADOS ---------------- */
 function stats(days, trades){
-  const n = days.length, tot = days.reduce((a,d)=>a+d.pnl_eur,0), bh = days.reduce((a,d)=>a+d.bh_eur,0);
+  const n = days.length, start = BUDGET();
+  const r = days.map(d=>(d.ret_pct??(100*d.pnl_eur/start))/100);
+  const rb = days.map(d=>(d.bh_pct??(100*d.bh_eur/start))/100);
+  let cap=start, capb=start, peak=start, dd=0;
+  r.forEach((x,i)=>{ cap*=1+x; capb*=1+rb[i]; peak=Math.max(peak,cap); dd=Math.max(dd,1-cap/peak); });
   const w = trades.filter(t=>t.pnl_eur>0), l = trades.filter(t=>t.pnl_eur<=0);
   const gw = w.reduce((a,t)=>a+t.pnl_eur,0), gl = -l.reduce((a,t)=>a+t.pnl_eur,0);
-  let cum=0, peak=0, dd=0; days.forEach(d=>{cum+=d.pnl_eur; peak=Math.max(peak,cum); dd=Math.max(dd,peak-cum);});
   const pn = days.reduce((a,d)=>a+(d.pred_n||0),0), pok = days.reduce((a,d)=>a+(d.pred_ok||0),0);
-  const best = days.reduce((a,d)=>!a||d.pnl_eur>a.pnl_eur?d:a,null), worst = days.reduce((a,d)=>!a||d.pnl_eur<a.pnl_eur?d:a,null);
-  return {n, tot, mean:n?tot/n:null, bh, posDays:n?100*days.filter(d=>d.pnl_eur>0).length/n:null,
-    beat:n?100*days.filter(d=>d.pnl_eur>d.bh_eur).length/n:null, nt:trades.length, hit:trades.length?100*w.length/trades.length:null,
-    aw:w.length?gw/w.length:null, al:l.length?-gl/l.length:null, pf:gl>0?gw/gl:null, dd, pred:pn?100*pok/pn:null, best, worst};
+  const ri = days.map((d,i)=>({d,r:r[i]}));
+  const best = ri.reduce((a,x)=>!a||x.r>a.r?x:a,null), worst = ri.reduce((a,x)=>!a||x.r<a.r?x:a,null);
+  return {n, start, cap, capb, mean:n?100*r.reduce((a,x)=>a+x,0)/n:null,
+    posDays:n?100*r.filter(x=>x>0).length/n:null, beat:n?100*r.filter((x,i)=>x>rb[i]).length/n:null,
+    nt:trades.length, hit:trades.length?100*w.length/trades.length:null,
+    aw:w.length?gw/w.length:null, al:l.length?-gl/l.length:null, pf:gl>0?gw/gl:null, dd:100*dd,
+    pred:pn?100*pok/pn:null, best, worst, r, rb};
 }
 function tile(k,v,h,c=''){ return `<div class="tile"><div class="k">${k}</div><div class="v ${c}">${v}</div>${h?`<div class="h">${h}</div>`:''}</div>`; }
 function renderResults(){
@@ -425,31 +431,32 @@ function renderResults(){
     : (wu? `Repaso de ${wu.days} días reales (${wu.from} → ${wu.to}) aprendiendo sobre la marcha, como si los viviera.` : '');
   const s = stats(days, trades);
   $('#tiles').innerHTML = !days.length ? '' : [
-    tile('Resultado acumulado', eur(s.tot), `${s.n} días × ${nf(BUDGET(),0)} €`, cls(s.tot)),
-    tile('Media por día', eur(s.mean), `${pct(s.mean==null?null:100*s.mean/BUDGET(),2)} diario`, cls(s.mean)),
+    tile('Capital', nf(s.cap)+' €', `empezó con ${nf(s.start,0)} € · ${pct(100*(s.cap/s.start-1),1)}`, cls(s.cap-s.start)),
+    tile('Media por día', pct(s.mean,2), `${s.n} días con interés compuesto`, cls(s.mean)),
     tile('% de acierto (operaciones)', pct(s.hit), `${s.nt} operaciones · ${nf(s.nt/s.n,1)}/día`),
     tile('Predicciones correctas', pct(s.pred), '¿toca antes arriba o abajo? (1 h)'),
-    tile('Días en positivo', pct(s.posDays,0), `${days.filter(d=>d.pnl_eur>0).length} de ${s.n}`),
-    tile('Comprar y mantener', eur(s.bh), `el agente gana ${pct(s.beat,0)} de los días`, cls(s.bh)),
+    tile('Días en positivo', pct(s.posDays,0), `${s.r.filter(x=>x>0).length} de ${s.n}`),
+    tile('Comprar y mantener', nf(s.capb)+' €', `el agente gana ${pct(s.beat,0)} de los días`, cls(s.capb-s.start)),
     tile('Ganancia media / pérdida media', `${nf(s.aw)} / ${nf(s.al)}`, 'en € por operación'),
     tile('Factor de beneficio', nf(s.pf), 'ganado ÷ perdido (>1 es bueno)'),
     tile('Estrategia intradía', eur(days.reduce((a,d)=>a+(d.pnl_intradia??d.pnl_eur),0)), 'suma de sus operaciones', cls(days.reduce((a,d)=>a+(d.pnl_intradia??d.pnl_eur),0))),
     tile('Reversión de cierre', eur(days.reduce((a,d)=>a+(d.pnl_cierre||0),0)), `${days.filter(d=>d.eod&&d.eod.active&&d.eod.side).length} días usada`, cls(days.reduce((a,d)=>a+(d.pnl_cierre||0),0))),
-    tile('Mejor día', eur(s.best?.pnl_eur), s.best?dLabel(s.best.date):'', cls(s.best?.pnl_eur)),
-    tile('Peor día', eur(s.worst?.pnl_eur), s.worst?dLabel(s.worst.date):'', cls(s.worst?.pnl_eur)),
-    tile('Caída máxima', s.dd>0.005? eur(-s.dd) : '0,00 €', 'desde el máximo acumulado'),
+    tile('Mejor día', pct(s.best?100*s.best.r:null,2), s.best?dLabel(s.best.d.date):'', cls(s.best?.r)),
+    tile('Peor día', pct(s.worst?100*s.worst.r:null,2), s.worst?dLabel(s.worst.d.date):'', cls(s.worst?.r)),
+    tile('Caída máxima', s.dd>0.005? pct(-s.dd,1) : '0 %', 'desde el máximo del capital'),
   ].join('');
   const labels = days.map(d=>dLabel(d.date));
-  mk('cDays',{type:'bar',data:{labels,datasets:[{label:'Resultado',data:days.map(d=>d.pnl_eur),
-      backgroundColor:days.map(d=>d.pnl_eur>=0?css('--pos'):css('--neg')),borderRadius:4,borderSkipped:'start',maxBarThickness:28,barPercentage:.85,categoryPercentage:.9}]},
-    options:{scales:{x:axis({grid:{display:false},ticks:{maxTicksLimit:10,autoSkip:true}}),y:axis({ticks:{callback:v=>nf(v,1)+' €'}})},
-      plugins:{tooltip:{callbacks:{label:c=>{const d=days[c.dataIndex]; return [`Agente: ${eur(d.pnl_eur)} (${d.n_trades} op., ${d.wins} ganadoras)`,`Comprar y mantener: ${eur(d.bh_eur)}`];}}}}}});
-  let a=0,b=0; const ca=days.map(d=>a+=d.pnl_eur), cb=days.map(d=>b+=d.bh_eur);
+  const dr = days.map(d=>d.ret_pct??(100*d.pnl_eur/BUDGET()));
+  mk('cDays',{type:'bar',data:{labels,datasets:[{label:'Resultado',data:dr,
+      backgroundColor:dr.map(v=>v>=0?css('--pos'):css('--neg')),borderRadius:4,borderSkipped:'start',maxBarThickness:28,barPercentage:.85,categoryPercentage:.9}]},
+    options:{scales:{x:axis({grid:{display:false},ticks:{maxTicksLimit:10,autoSkip:true}}),y:axis({ticks:{callback:v=>nf(v,1)+' %'}})},
+      plugins:{tooltip:{callbacks:{label:c=>{const d=days[c.dataIndex]; return [`Agente: ${pct(dr[c.dataIndex],2)} (${eur(d.pnl_eur)}, ${d.n_trades} op., ${d.wins} ganadoras)`,`Comprar y mantener: ${pct(d.bh_pct??(100*d.bh_eur/BUDGET()),2)}`];}}}}}});
+  let a=BUDGET(),b=BUDGET(); const ca=s.r.map(x=>a*=1+x), cb=s.rb.map(x=>b*=1+x);
   mk('cCum',{type:'line',data:{labels,datasets:[
       {label:'Agente',data:ca,borderColor:css('--s1'),borderWidth:2,pointRadius:0,tension:0},
       {label:'Comprar y mantener',data:cb,borderColor:css('--s2'),borderWidth:2,pointRadius:0,tension:0}]},
-    options:{interaction:{mode:'index',intersect:false},scales:{x:axis({grid:{display:false},ticks:{maxTicksLimit:10}}),y:axis({ticks:{callback:v=>nf(v,Math.abs(v)<10?1:0)+' €'}})},
-      plugins:{tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${eur(c.parsed.y)}`}}}}});
+    options:{interaction:{mode:'index',intersect:false},scales:{x:axis({grid:{display:false},ticks:{maxTicksLimit:10}}),y:axis({ticks:{callback:v=>nf(v,0)+' €'}})},
+      plugins:{tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${nf(c.parsed.y)} €`}}}}});
   const roll = (arr,k,fn)=>arr.map((_,i)=>{const sl=arr.slice(Math.max(0,i-k+1),i+1); return fn(sl);});
   const hitR = roll(days,5,sl=>{const n=sl.reduce((a,d)=>a+d.n_trades,0); return n?100*sl.reduce((a,d)=>a+d.wins,0)/n:null;});
   const prR = roll(days,5,sl=>{const n=sl.reduce((a,d)=>a+(d.pred_n||0),0); return n?100*sl.reduce((a,d)=>a+(d.pred_ok||0),0)/n:null;});
@@ -459,10 +466,11 @@ function renderResults(){
       {label:'Predicciones correctas',data:prR,borderColor:css('--s3'),borderWidth:2,pointRadius:0,tension:0}]},
     options:{interaction:{mode:'index',intersect:false},scales:{x:axis({grid:{display:false},ticks:{maxTicksLimit:10}}),y:axis({ticks:{callback:v=>v+' %'}})},
       plugins:{tooltip:{filter:c=>c.datasetIndex>0,callbacks:{label:c=>`${c.dataset.label}: ${pct(c.parsed.y)}`}}}}});
-  const head = `<table><tr><th>Día</th><th class="n">Resultado</th><th class="n">Op.</th><th class="n">Acierto</th><th class="n">Predicción</th><th class="n">Comprar y mantener</th></tr>`;
-  const row = d=>`<tr><td>${d.date.split('-').reverse().join('/')}</td><td class="n ${cls(d.pnl_eur)}">${eur(d.pnl_eur)}</td>
+  let capRun = BUDGET(); const capEnd = days.map((d,i)=>capRun*=1+s.r[i]);
+  const head = `<table><tr><th>Día</th><th class="n">Resultado</th><th class="n">Capital</th><th class="n">Op.</th><th class="n">Acierto</th><th class="n">Predicción</th><th class="n">Comprar y mantener</th></tr>`;
+  const row = d=>`<tr><td>${d.date.split('-').reverse().join('/')}</td><td class="n ${cls(d.pnl_eur)}">${pct(d.ret_pct??(100*d.pnl_eur/BUDGET()),2)}</td><td class="n">${nf(capEnd[days.indexOf(d)])} €</td>
       <td class="n">${d.n_trades}</td><td class="n">${d.n_trades?pct(100*d.wins/d.n_trades,0):'—'}</td>
-      <td class="n">${d.pred_n?pct(100*d.pred_ok/d.pred_n,0):'—'}</td><td class="n ${cls(d.bh_eur)}">${eur(d.bh_eur)}</td></tr>`;
+      <td class="n">${d.pred_n?pct(100*d.pred_ok/d.pred_n,0):'—'}</td><td class="n ${cls(d.bh_eur)}">${pct(d.bh_pct??(100*d.bh_eur/BUDGET()),2)}</td></tr>`;
   const rev = days.slice().reverse();
   $('#daysTable').innerHTML = !days.length? '<div class="empty">Sin días todavía.</div>' :
     head + rev.slice(0,20).map(row).join('') + '</table>' +

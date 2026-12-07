@@ -203,12 +203,14 @@ class Engine:
         return self.s["day"]
 
     def start_day(self, date, fx, open_t, close_t):
-        usd = C.DAILY_BUDGET_EUR * fx
+        # capital compuesto: cada día empieza con lo que acabó el anterior (el primero, con 1.000 €)
+        cap = self.s.get("capital", C.DAILY_BUDGET_EUR)
+        usd = cap * fx
         self.s["day"] = {
             "date": date, "fx": fx, "open_t": open_t, "close_t": close_t,
             "trader": new_trader(usd, date, fx), "last_bar_t": 0, "pending": [],
             "ticks": [], "bars": [], "pred": {"n": 0, "ok": 0, "nc": 0, "okc": 0}, "pbars": [],
-            "settled": False, "last": None,
+            "settled": False, "last": None, "start_eur": cap,
         }
 
     def _features(self, ctx, day_start, price, t):
@@ -342,7 +344,9 @@ class Engine:
         self.s["model"] = self.model.to_dict()
         trades = tr["trades"]
         wins = sum(1 for x in trades if x["pnl_eur"] > 0)
+        start_eur = d.get("start_eur", C.DAILY_BUDGET_EUR)
         end_eur = tr["cash"] / d["fx"]
+        self.s["capital"] = end_eur
         bh = (d["bars"][-1][4] / d["bars"][0][1] - 1) if d["bars"] else 0.0
         pr = d["pred"]
         by_s = {}
@@ -352,12 +356,13 @@ class Engine:
             "date": d["date"], "fx": round(d["fx"], 5),
             "pnl_intradia": round(by_s.get("intradia", 0.0), 4), "pnl_cierre": round(by_s.get("cierre", 0.0), 4),
             "eod": eod,
-            "end_eur": round(end_eur, 4), "pnl_eur": round(end_eur - C.DAILY_BUDGET_EUR, 4),
-            "ret_pct": round(100 * (end_eur / C.DAILY_BUDGET_EUR - 1), 4),
+            "start_eur": round(start_eur, 4),
+            "end_eur": round(end_eur, 4), "pnl_eur": round(end_eur - start_eur, 4),
+            "ret_pct": round(100 * (end_eur / start_eur - 1), 4),
             "n_trades": len(trades), "wins": wins,
             "longs": sum(1 for x in trades if x["side"] == "long"),
             "bh_pct": round(100 * bh * C.LEVERAGE, 4),
-            "bh_eur": round(C.DAILY_BUDGET_EUR * bh * C.LEVERAGE, 4), "leverage": C.LEVERAGE,
+            "bh_eur": round(start_eur * bh * C.LEVERAGE, 4), "leverage": C.LEVERAGE,
             "pred_n": pr["n"], "pred_ok": pr["ok"], "pred_nc": pr["nc"], "pred_okc": pr["okc"],
             "params": dict(self.P),
         }, trades

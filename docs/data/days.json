@@ -1,1 +1,1 @@
-[]
+[{"date":"2026-12-07","fx":1.0865,"pnl_intradia":10.9219,"pnl_cierre":0.0,"eod":null,"start_eur":1000.0,"end_eur":1010.9219,"pnl_eur":10.9219,"ret_pct":1.0922,"n_trades":1,"wins":1,"longs":0,"bh_pct":-1.515,"bh_eur":-15.1501,"leverage":3.0,"pred_n":73,"pred_ok":42,"pred_nc":70,"pred_okc":41,"params":{"thr":0.0205,"sl_atr":3.6262,"tp_atr":3.227,"trail_atr":3.7013,"exit_thr":0.8197,"cooldown":2}}]

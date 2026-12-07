@@ -66,6 +66,37 @@ Backtest walk-forward completo con aprendizaje online y búsqueda nocturna (`res
 - La validación de 15 meses quedó dentro de un régimen favorable y fue engañosa.
 - La reversión de cierre solo funcionó en 2025–2026: era un efecto de ese periodo, no algo duradero.
 
+## 2026-12-07 · Modo momentum en otros índices y acciones
+
+`research/momentum_multi.py`: el mismo motor que en vivo (zona de ruido + filtro mensual, 5x, compuesto) desde 1.000 € en 2021. Datos: Alpaca IEX ajustados por splits (EE. UU.) y Dukascopy (DAX, IBEX, sesión 9:00-17:30). Se excluye el Nasdaq a petición del usuario. Coste = spread de CFD ida y vuelta en % del precio.
+
+| Activo | Coste | 1.000 € → (2021-26) | Caída máx. | Acierto | Años positivos |
+|---|---|---|---|---|---|
+| SPY | 0.02 (vivo) % | 3.541 € | 22 % | 41 % | 5/6 |
+| TSLA | 0.10 % | 1.065 € | 91 % | 37 % | 2/6 |
+| IBEX | 0.05 % | 1.010 € | 14 % | 35 % | 2/6 |
+| DAX | 0.02 % | 736 € | 46 % | 38 % | 2/6 |
+| DIA | 0.02 % | 711 € | 38 % | 30 % | 0/5 |
+| AAPL | 0.10 % | 647 € | 48 % | 32 % | 2/6 |
+| GOOGL | 0.10 % | 348 € | 67 % | 33 % | 1/6 |
+| JPM | 0.10 % | 291 € | 74 % | 28 % | 2/6 |
+| LLY | 0.10 % | 291 € | 74 % | 32 % | 3/6 |
+| IWM | 0.03 % | 274 € | 81 % | 34 % | 0/6 |
+| NVDA | 0.10 % | 163 € | 87 % | 35 % | 1/6 |
+| AMZN | 0.10 % | 152 € | 87 % | 32 % | 0/6 |
+| META | 0.10 % | 140 € | 89 % | 34 % | 0/6 |
+| XOM | 0.10 % | 95 € | 92 % | 32 % | 1/6 |
+| MSFT | 0.10 % | 63 € | 94 % | 33 % | 1/6 |
+
+Con coste bajo (0,02 %, poco realista para CFD de acciones): TSLA 39.246 € (caída 82 %. años + 4/6); AAPL 2.608 € (caída 52 %. años + 3/6); NVDA 946 € (caída 75 %. años + 3/6); META 672 € (caída 78 %. años + 1/6); MSFT 388 € (caída 69 %. años + 2/6); AMZN 208 € (caída 88 %. años + 2/6).
+
+**Conclusiones:**
+
+- Solo el SPY es robusto. Ningún otro activo mejora el % de acierto (todos 28-41 %).
+- Dow (DIA) y Russell (IWM) pierden; DAX pierde; IBEX queda plano porque el filtro descarta casi todo.
+- Acciones: con costes reales de CFD (~0,10 %) todas pierden. Con coste bajo, TSLA y AAPL ganan, pero casi todo sale de 2022 (TSLA ×25 ese año, −44 % en 2024) y con caídas de 52-82 %: lotería, no ventaja estable.
+- El efecto parece propio del índice amplio (flujos de cobertura y rebalanceo que se concentran en él); en acciones sueltas domina el ruido propio (resultados, noticias).
+
 ## 2026-12-07 · ¿Hay patrones que se cumplan el 60-70 %?
 
 `research/patrones60.py`, SPY 2020-07 a 2026-12, 1 punto de spread, 3x, 1.000 €/día.

@@ -66,6 +66,23 @@ Backtest walk-forward completo con aprendizaje online y búsqueda nocturna (`res
 - La validación de 15 meses quedó dentro de un régimen favorable y fue engañosa.
 - La reversión de cierre solo funcionó en 2025–2026: era un efecto de ese periodo, no algo duradero.
 
+## 2026-12-07 · Modo momentum: ¿qué apalancamiento?
+
+`research/momentum_lev.py`: mismo motor que en vivo en SPY, desde 1.000 € en 2021, compuesto. El filtro y las operaciones no cambian; solo el tamaño.
+
+| Apalancamiento | 1.000 € → (2021-26) | Caída máx. | Peor día | 2026 |
+|---|---|---|---|---|
+| 1x | 1.329 € | 4 % | −1,4 % | 0 % |
+| 2x | 1.739 € | 9 % | −2,7 % | 0 % |
+| 3x | 2.239 € | 13 % | −4,1 % | −1 % |
+| **5x (vivo)** | **3.541 €** | **22 %** | **−6,8 %** | **−3 %** |
+| 7x | 5.272 € | 31 % | −9,6 % | −5 % |
+| 10x | 8.576 € | 43 % | −13,7 % | −10 % |
+| 15x | 14.551 € | 61 % | −20,5 % | −20 % |
+| 20x | 17.586 € | 74 % | −27,4 % | −33 % |
+
+**Conclusiones:** en el histórico, más apalancamiento siempre da más capital final (no salta ningún stop de margen), pero la caída máxima crece casi en proporción y el beneficio extra se frena a partir de 15x. Con datos de 2012-2019 la ventaja era ≈0 tras costes: si el futuro se parece a esos años, un apalancamiento alto multiplica las pérdidas por costes. Se mantiene 5x.
+
 ## 2026-12-07 · Conservador: ¿stop dinámico más ajustado?
 
 Backtest de 6 años (v2), fijando la distancia del stop dinámico (`FIX_trail_atr=…`) o moviendo el stop a la entrada al ir 1 ATR a favor (`BE=1.0`). Resto de parámetros, búsqueda nocturna normal.

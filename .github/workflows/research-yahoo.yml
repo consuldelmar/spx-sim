@@ -1,0 +1,56 @@
+name: Investigación (datos diarios Yahoo)
+on:
+  workflow_dispatch:
+    inputs:
+      accion:
+        description: "descargar | borrar"
+        default: "descargar"
+      tickers:
+        description: "Tickers separados por espacios"
+        default: "SPY EFA EEM EWJ EZU IWM TLT IEF GLD SLV DBC UUP VNQ BIL EURUSD=X"
+      desde:
+        description: "Fecha inicial"
+        default: "2007-01-01"
+permissions:
+  contents: write
+jobs:
+  cleanup:
+    if: ${{ inputs.accion == 'borrar' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: git push origin --delete research-yahoo-data || true
+  fetch:
+    if: ${{ inputs.accion != 'borrar' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Datos diarios (Yahoo)
+        run: |
+          pip install -q yfinance
+          mkdir -p yd
+          python3 - <<'PY'
+          import yfinance as yf
+          for t in "${{ inputs.tickers }}".split():
+              try:
+                  df = yf.download(t, start="${{ inputs.desde }}", interval="1d", progress=False, auto_adjust=False)
+                  df.to_csv(f"yd/{t.replace('^','').replace('=','')}.csv")
+                  print(t, len(df))
+              except Exception as e:
+                  print("fallo", t, e)
+          PY
+          ls -la yd
+      - name: Publicar en rama temporal
+        run: |
+          tar czf yahoo_data.tgz yd
+          git config user.name "spx-sim-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan research-yahoo-data
+          git rm -rq --cached .
+          git add -f yahoo_data.tgz
+          git commit -qm "datos Yahoo"
+          git push -qf origin research-yahoo-data

@@ -151,10 +151,16 @@ def settle(state, client, now):
 def tick():
     client = Alpaca()
     clock = client.clock()
+    import json
+    with open("/tmp/spx_clock.json", "w") as f:  # lo usa el flujo para programar la siguiente ejecución
+        json.dump(clock, f)
     try:
         _tick_conservative(client, clock)
     finally:
         _momentum(client, clock)
+    if not clock["is_open"]:
+        # tras el cierre, el aprendizaje nocturno se hace aquí mismo (si ya se hizo, no repite nada)
+        _nightly_conservative(client, clock)
 
 
 def _momentum(client, clock, nightly=False):

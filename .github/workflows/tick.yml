@@ -1,14 +1,17 @@
 name: Tick (cada 5 min con mercado abierto)
+# Cadena autosuficiente: cada ejecución programa la siguiente (el cron de GitHub no es fiable).
+# - Con mercado abierto (o a menos de 65 min de abrir): siguiente en ~5 min (entorno "pausa", espera 4 min).
+# - Resto del tiempo: siguiente en ~1 h (entorno "pausa-larga", espera 55 min).
+# Las esperas de los entornos no consumen minutos de ejecución.
 on:
   schedule:
-    # 13:00–21:55 UTC, lunes a viernes. Cubre la sesión de EE. UU. en horario de invierno y de verano;
-    # el script consulta el reloj de Alpaca y no hace nada si el mercado está cerrado.
-    - cron: "*/5 13-21 * * 1-5"
+    - cron: "*/5 13-21 * * 1-5"   # respaldo por si la cadena se corta
   workflow_dispatch:
 permissions:
   contents: write
   pages: write
   id-token: write
+  actions: write
 concurrency:
   group: spx-sim
   cancel-in-progress: false
@@ -18,13 +21,32 @@ jobs:
     environment:
       name: github-pages
     timeout-minutes: 25
+    outputs:
+      modo: ${{ steps.reloj.outputs.modo }}
+      inicio: ${{ steps.reloj.outputs.inicio }}
     steps:
       - uses: actions/checkout@v5
       - name: Ejecutar agente
         env:
           ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
-        run: python3 -m bot.run tick
+        run: |
+          echo "INICIO=$(date -u +%s)" >> $GITHUB_ENV
+          python3 -m bot.run tick
+      - name: Decidir ritmo
+        id: reloj
+        if: always()
+        run: |
+          python3 - <<'PY' >> $GITHUB_OUTPUT
+          import json, time, os
+          try:
+              c = json.load(open("/tmp/spx_clock.json"))
+              rapido = c["is_open"] or (c["next_open"] - time.time()) < 65 * 60
+          except Exception:
+              rapido = True
+          print("modo=" + ("rapido" if rapido else "lento"))
+          print("inicio=" + os.environ.get("INICIO", str(int(time.time()))))
+          PY
       - name: Guardar estado
         run: .github/workflows/_commit.sh "tick $(date -u +%Y-%m-%dT%H:%MZ)"
       - name: Preparar web
@@ -37,3 +59,34 @@ jobs:
         if: always()
         continue-on-error: true
         uses: actions/deploy-pages@v4
+
+  siguiente:
+    needs: tick
+    if: always()
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ needs.tick.outputs.modo == 'lento' && 'pausa-larga' || 'pausa' }}
+    timeout-minutes: 10
+    steps:
+      - name: Programar la siguiente ejecución
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODO: ${{ needs.tick.outputs.modo }}
+          INICIO: ${{ needs.tick.outputs.inicio }}
+        run: |
+          set -e
+          ahora=$(date -u +%s); inicio=${INICIO:-$ahora}; pasado=$((ahora - inicio))
+          echo "Modo: ${MODO:-rapido} · han pasado ${pasado}s desde el inicio"
+          if [ "${MODO}" = "lento" ] && [ $pasado -lt 2400 ]; then
+            echo "::warning::El entorno 'pausa-larga' no tiene espera configurada; no encadeno para no ejecutar en bucle."
+            exit 0
+          fi
+          if [ "${MODO}" != "lento" ] && [ $pasado -lt 270 ]; then
+            espera=$((270 - pasado)); echo "Sin espera configurada en 'pausa': espero ${espera}s"; sleep $espera
+          fi
+          # evitar cadenas duplicadas: si ya hay otra ejecución pendiente o en curso, no lanzo otra
+          otras=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/tick.yml/runs?per_page=20" \
+            --jq "[.workflow_runs[] | select(.id != ${GITHUB_RUN_ID}) | select(.status==\"queued\" or .status==\"waiting\" or .status==\"pending\" or .status==\"requested\" or .status==\"in_progress\")] | length")
+          if [ "$otras" != "0" ]; then echo "Ya hay $otras ejecución(es) en cola: no lanzo otra"; exit 0; fi
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/workflows/tick.yml/dispatches" -f ref=main
+          echo "Siguiente ejecución lanzada"

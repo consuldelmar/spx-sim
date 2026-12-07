@@ -26,6 +26,8 @@ jobs:
       inicio: ${{ steps.reloj.outputs.inicio }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: main   # siempre el último estado (no el de cuando se lanzó la ejecución)
       - name: Ejecutar agente
         env:
           ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}

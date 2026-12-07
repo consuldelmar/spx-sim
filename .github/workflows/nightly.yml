@@ -18,6 +18,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: main
       - name: Liquidar el día y aprender
         env:
           ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}

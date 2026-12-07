@@ -66,6 +66,30 @@ Backtest walk-forward completo con aprendizaje online y búsqueda nocturna (`res
 - La validación de 15 meses quedó dentro de un régimen favorable y fue engañosa.
 - La reversión de cierre solo funcionó en 2025–2026: era un efecto de ese periodo, no algo duradero.
 
+## 2026-12-07 · Cartera de tendencia diaria (estilo fondos de futuros) y combinaciones
+
+`research/trend.py` con ETF diarios de Yahoo (`research-yahoo.yml`): SPY, EFA, EEM, EWJ, EZU, IWM, TLT, IEF, GLD, SLV, DBC, UUP, VNQ (sin Nasdaq); liquidez = BIL. Señal mensual = media de signos a 1, 3 y 12 meses; pesos ∝ 1/volatilidad; un día de retraso; coste 0,05 % por rotación. En dólares, con dividendos.
+
+| 2010 – dic 2026 | 1.000 → | Anual | Caída máx. | Sharpe |
+|---|---|---|---|---|
+| SPY comprar y mantener | 8.678 | 13,6 % | 34 % | 0,75 |
+| 60 % SPY / 40 % bonos | 4.673 | 9,6 % | 21 % | 0,83 |
+| Tendencia A (solo compras, sin apalancamiento) | 1.695 | 3,2 % | 6 % | 0,43 |
+| Tendencia B (compras y ventas, 10 % vol, CFD con recargo 2 %) | 742 | −1,8 % | 53 % | −0,21 |
+
+| 2021 – dic 2026 | 1.000 → | Anual | Caída máx. | Sharpe | Correlación con SPY |
+|---|---|---|---|---|---|
+| SPY | 2.079 | 13,2 % | 25 % | 0,64 | 1 |
+| Momentum 5x | 3.541 | 23,9 % | 22 % | 0,84 | 0,05 |
+| **50 % SPY + 50 % momentum 5x** | **2.894** | **19,7 %** | **12 %** | **1,03** | 0,58 |
+| 50 % tendencia A + 50 % momentum | 2.273 | 14,9 % | 10 % | 0,89 | 0,14 |
+
+**Conclusiones:**
+
+- La cartera de tendencia no bate al SPY: solo compras es muy estable (caída 6 %) pero rinde poco; con ventas y financiación de CFD pierde. La tendencia tuvo una mala década 2010-2019.
+- El momentum intradía casi no se mueve con el SPY (correlación 0,05) y gana en años bajistas (2022: +61 % frente a −18 %). Combinarlo con el SPY reduce la caída a la mitad y da 6 de 6 años positivos.
+- Reservas: el momentum se diseñó con estos datos y en 2012-2019 apenas ganaba; la combinación hereda ese riesgo.
+
 ## 2026-12-07 · Modo momentum: ¿qué apalancamiento?
 
 `research/momentum_lev.py`: mismo motor que en vivo en SPY, desde 1.000 € en 2021, compuesto. El filtro y las operaciones no cambian; solo el tamaño.

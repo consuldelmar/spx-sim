@@ -1,5 +1,7 @@
 name: Tick (cada 5 min con mercado abierto)
-# Cadena autosuficiente: cada ejecución programa la siguiente (el cron de GitHub no es fiable).
+run-name: "Tick (${{ inputs.origen || github.event_name }})"
+# Reloj principal: cron-job.org lanza este flujo cada 5 min (origen=reloj), de 9:00 a 16:55 hora de Nueva York.
+# Respaldo: cadena autosuficiente: cada ejecución programa la siguiente (el cron de GitHub no es fiable).
 # - Con mercado abierto (o a menos de 65 min de abrir): siguiente en ~5 min (entorno "pausa", espera 4 min).
 # - Resto del tiempo: siguiente en ~1 h (entorno "pausa-larga", espera 55 min).
 # Las esperas de los entornos no consumen minutos de ejecución.
@@ -7,6 +9,10 @@ on:
   schedule:
     - cron: "*/5 13-21 * * 1-5"   # respaldo por si la cadena se corta
   workflow_dispatch:
+    inputs:
+      origen:
+        description: "reloj (cron-job.org) | cadena (se programa sola)"
+        default: "cadena"
 permissions:
   contents: write
   pages: write
@@ -72,7 +78,7 @@ jobs:
 
   siguiente:
     needs: tick
-    if: always()
+    if: always() && inputs.origen != 'reloj'
     runs-on: ubuntu-latest
     environment:
       name: ${{ needs.tick.outputs.modo == 'lento' && 'pausa-larga' || 'pausa' }}
@@ -94,6 +100,10 @@ jobs:
           if [ "${MODO}" != "lento" ] && [ $pasado -lt 270 ]; then
             espera=$((270 - pasado)); echo "Sin espera configurada en 'pausa': espero ${espera}s"; sleep $espera
           fi
+          # si el reloj externo (cron-job.org) ha lanzado algún tick en los últimos 20 min, la cadena se detiene
+          reloj=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/tick.yml/runs?per_page=30" \
+            --jq "[.workflow_runs[] | select(.display_title | test(\"reloj\")) | select((now - (.created_at|fromdateiso8601)) < 1200)] | length")
+          if [ "$reloj" != "0" ]; then echo "El reloj externo está activo: no encadeno"; exit 0; fi
           # ejecuciones atascadas en cola más de 15 min: se intentan cancelar y no cuentan como cadena activa
           for id in $(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/tick.yml/runs?per_page=20" \
             --jq "[.workflow_runs[] | select(.id != ${GITHUB_RUN_ID}) | select(.status==\"queued\" or .status==\"pending\" or .status==\"requested\") | select((now - (.created_at|fromdateiso8601)) > 900) | .id] | .[]"); do

@@ -14,6 +14,16 @@ from bot import config as C
 def apply_overrides(args):
     for a in args:
         k, v = a.split("=", 1)
+        if k.startswith("GRID_"):  # GRID_tp_atr=1.5,2,3,4,6,99 → valores que prueba la búsqueda nocturna
+            C.PARAM_GRID = dict(C.PARAM_GRID)
+            C.PARAM_GRID[k[5:]] = [float(x) for x in v.split(",")]
+            continue
+        if k.startswith("FIX_"):  # FIX_tp_atr=99 → parámetro fijo (inicio y rejilla)
+            C.PARAM_GRID = dict(C.PARAM_GRID)
+            C.PARAM_GRID[k[4:]] = [float(v)]
+            C.DEFAULT_PARAMS = dict(C.DEFAULT_PARAMS)
+            C.DEFAULT_PARAMS[k[4:]] = float(v)
+            continue
         old = getattr(C, k)
         if isinstance(old, bool):
             v = v.lower() in ("1", "true", "si")

@@ -66,6 +66,24 @@ Backtest walk-forward completo con aprendizaje online y búsqueda nocturna (`res
 - La validación de 15 meses quedó dentro de un régimen favorable y fue engañosa.
 - La reversión de cierre solo funcionó en 2025–2026: era un efecto de ese periodo, no algo duradero.
 
+## 2026-12-07 · Conservador: ¿take profit o sin take profit?
+
+Mismo backtest de 6 años (v2, 3x, 1 punto de spread), cambiando solo los valores de take profit que prueba la búsqueda nocturna (`GRID_tp_atr=…` / `FIX_tp_atr=…` en `research/backtest.py`).
+
+| Variante | 2021–2026 (1.000 €/día fijos) | 2026 | Take profits | Ganancia media | Caída máx. (6 años, compuesto) |
+|---|---|---|---|---|---|
+| **Actual** (TP 1,5–6 ATR) | **−1.360 €** | **+200 €** | 405 | +0,71 % | 88 % |
+| Opción TP 10 ATR | −1.455 € | +16 € | 237 | +0,71 % | 87 % |
+| Opción "sin TP" (99 ATR) | −1.502 € | −50 € | 108 | +0,65 % | 87 % |
+| Siempre sin TP | −2.225 € | −120 € | 0 | +0,56 % | 93 % |
+
+**Conclusiones:**
+
+- Quitar el take profit empeora: el stop dinámico a ~3,7 ATR devuelve parte de la ganancia antes de cerrar, y la ganancia media baja de 0,71 % a 0,56 %.
+- Dar la opción "sin TP" a la búsqueda nocturna tampoco ayuda: la elige a menudo (68 % de las noches) por rachas de 15 días que luego no se repiten.
+- Por años hay mejoras sueltas (2022, 2025), pero sin patrón estable: es ruido.
+- Se mantiene la rejilla actual. El límite del modo conservador sigue siendo la predicción (~51 %), no las salidas.
+
 ## 2026-12-06 · IBEX 35 con información de Asia y EE. UU.
 
 **Datos:**

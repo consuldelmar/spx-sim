@@ -5,17 +5,21 @@ Uso: python3 -m research.fetch 2025-06-01            → bars.json.gz (SPY)
 """
 import gzip
 import json
+import os
 import sys
 import urllib.parse
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from bot.data import Alpaca, ET, DATA_URL, _get, iso, parse_ts, rth
+
+
+FEED = os.environ.get("FEED", "iex")  # FEED=sip → todo el mercado (gratis si tiene más de 15 min)
 
 
 def bars(c, symbol, start_dt, end_dt, adjustment):
     out, token = [], None
     while True:
-        p = {"timeframe": "5Min", "start": iso(start_dt), "end": iso(end_dt), "feed": "iex",
+        p = {"timeframe": "5Min", "start": iso(start_dt), "end": iso(end_dt), "feed": FEED,
              "limit": 10000, "adjustment": adjustment, "sort": "asc"}
         if token:
             p["page_token"] = token
@@ -31,7 +35,7 @@ def bars(c, symbol, start_dt, end_dt, adjustment):
 
 day0 = sys.argv[1] if len(sys.argv) > 1 else "2025-06-01"
 start = datetime.fromisoformat(day0).replace(tzinfo=ET)
-end = datetime.now(timezone.utc)
+end = datetime.now(timezone.utc) - timedelta(minutes=20)
 c = Alpaca()
 cal = c.calendar(day0, datetime.now(ET).date().isoformat())
 if len(sys.argv) > 2:
@@ -45,6 +49,6 @@ if len(sys.argv) > 2:
         print(sym, "velas", len(bb))
 else:
     bb = bars(c, "SPY", start, end, "raw")
-    with gzip.open("bars.json.gz", "wt") as f:
+    with gzip.open("bars.json.gz" if FEED == "iex" else f"bars_{FEED}.json.gz", "wt") as f:
         json.dump({"bars": bb, "close": cal}, f)
     print("velas", len(bb), "días calendario", len(cal))

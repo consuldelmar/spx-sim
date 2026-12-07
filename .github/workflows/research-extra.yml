@@ -1,0 +1,61 @@
+name: Investigación (SPY SIP, VIX y calendario)
+on:
+  workflow_dispatch:
+    inputs:
+      accion:
+        description: "descargar | borrar"
+        default: "descargar"
+      desde:
+        description: "Fecha inicial de las velas SIP"
+        default: "2016-01-01"
+permissions:
+  contents: write
+jobs:
+  cleanup:
+    if: ${{ inputs.accion == 'borrar' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: git push origin --delete research-extra-data || true
+  fetch:
+    if: ${{ inputs.accion != 'borrar' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: Velas SIP de SPY (Alpaca, gratis con más de 15 min)
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          FEED: sip
+        run: python3 -m research.fetch ${{ inputs.desde }}
+      - name: VIX, VIX9D y VIX3M (CBOE)
+        continue-on-error: true
+        run: |
+          mkdir -p extra
+          for n in VIX VIX9D VIX3M; do
+            curl -sSfL -A "Mozilla/5.0" "https://cdn.cboe.com/api/global/us_indices/daily_prices/${n}_History.csv" -o extra/${n}.csv && wc -l extra/${n}.csv || echo "FALLO $n"
+          done
+      - name: Calendario (Fed y BLS)
+        continue-on-error: true
+        run: |
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+          curl -sSfL -A "$UA" https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm -o extra/fomc_actual.html || echo "FALLO fomc"
+          for y in 2015 2016 2017 2018 2019 2020; do
+            curl -sSfL -A "$UA" https://www.federalreserve.gov/monetarypolicy/fomchistorical$y.htm -o extra/fomc_$y.html || echo "FALLO fomc $y"
+          done
+          for r in cpi empsit; do
+            curl -sSfL -A "$UA" -H "Accept-Language: en-US,en;q=0.9" -H "Accept: text/html" https://www.bls.gov/bls/news-release/$r.htm -o extra/bls_$r.html || echo "FALLO bls $r"
+          done
+          ls -la extra
+      - name: Publicar en rama temporal
+        run: |
+          tar czf extra_data.tgz bars_sip.json.gz extra
+          ls -la extra_data.tgz
+          git config user.name "spx-sim-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan research-extra-data
+          git rm -rq --cached .
+          git add -f extra_data.tgz
+          git commit -qm "datos extra"
+          git push -qf origin research-extra-data

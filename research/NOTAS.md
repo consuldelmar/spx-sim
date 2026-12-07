@@ -66,6 +66,20 @@ Backtest walk-forward completo con aprendizaje online y búsqueda nocturna (`res
 - La validación de 15 meses quedó dentro de un régimen favorable y fue engañosa.
 - La reversión de cierre solo funcionó en 2025–2026: era un efecto de ese periodo, no algo duradero.
 
+## 2026-12-07 · Conservador: ¿stop dinámico más ajustado?
+
+Backtest de 6 años (v2), fijando la distancia del stop dinámico (`FIX_trail_atr=…`) o moviendo el stop a la entrada al ir 1 ATR a favor (`BE=1.0`). Resto de parámetros, búsqueda nocturna normal.
+
+| Variante | 2021–2026 (1.000 €/día fijos) | 2026 | Operaciones | Acierto |
+|---|---|---|---|---|
+| **Actual** (~3,7 ATR, elegido cada noche) | **−1.360 €** | **+200 €** | 3.258 | 36,6 % |
+| 2 ATR (~3 $) | −1.401 € | +84 € | 2.537 | 36,7 % |
+| 1,5 ATR (~2,3 $) | −1.729 € | −12 € | 2.989 | 34,8 % |
+| 1 ATR (~1,5 $) | −1.787 € | −174 € | 3.398 | 33,3 % |
+| Stop a la entrada al ir 1 ATR a favor | −2.316 € | −282 € | 4.603 | 33,7 % |
+
+**Conclusiones:** apretar el stop no mejora. A 2 ATR queda casi igual; más cerca empeora, porque los rebotes normales del SPY (2-3 $) cierran operaciones que luego habrían seguido a favor, y cada operación extra paga spread. Poner el stop en la entrada es lo peor: muchas más operaciones pequeñas.
+
 ## 2026-12-07 · Modo momentum en otros índices y acciones
 
 `research/momentum_multi.py`: el mismo motor que en vivo (zona de ruido + filtro mensual, 5x, compuesto) desde 1.000 € en 2021. Datos: Alpaca IEX ajustados por splits (EE. UU.) y Dukascopy (DAX, IBEX, sesión 9:00-17:30). Se excluye el Nasdaq a petición del usuario. Coste = spread de CFD ida y vuelta en % del precio.

@@ -52,12 +52,33 @@ def install_filter(spec):
     E.decide = wrapped
 
 
+def install_breakeven(spec):
+    """BE=1.0 → cuando la posición va 1 ATR a favor, el stop pasa a la entrada (en vivo y en la búsqueda nocturna)."""
+    import bot.engine as E
+    import bot.learn as L
+    trig = float(spec)
+    orig = E.check_bar
+
+    def wrapped(tr, bar, P):
+        orig(tr, bar, P)
+        pos = tr["pos"]
+        if pos and pos.get("strategy", "intradia") == "intradia":
+            s = pos["side"]
+            if (pos["best"] - pos["entry"]) * s >= trig * pos["atr"] and (pos["entry"] - pos["stop"]) * s > 0:
+                pos["stop"] = pos["entry"]
+    E.check_bar = wrapped
+    L.check_bar = wrapped
+
+
 def main():
     src, out = sys.argv[1], sys.argv[2]
-    filt = [a for a in sys.argv[3:] if a.startswith("FILTRO=")]
-    apply_overrides([a for a in sys.argv[3:] if not a.startswith("FILTRO=")])
-    if filt:
-        install_filter(filt[0].split("=", 1)[1])
+    extra = [a for a in sys.argv[3:] if a.startswith(("FILTRO=", "BE="))]
+    apply_overrides([a for a in sys.argv[3:] if a not in extra])
+    for a in extra:
+        if a.startswith("FILTRO="):
+            install_filter(a.split("=", 1)[1])
+        else:
+            install_breakeven(a.split("=", 1)[1])
     from bot.data import aggregate_daily, et_date
     from bot.engine import new_state
     from bot.learn import nightly

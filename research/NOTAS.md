@@ -72,7 +72,7 @@ Backtest walk-forward completo con aprendizaje online y búsqueda nocturna (`res
 
 | Activo | Coste | 1.000 € → (2021-26) | Caída máx. | Acierto | Años positivos |
 |---|---|---|---|---|---|
-| SPY | 0.02 (vivo) % | 3.541 € | 22 % | 41 % | 5/6 |
+| SPY | ~0,02 % (vivo) | 3.541 € | 22 % | 41 % | 5/6 |
 | TSLA | 0.10 % | 1.065 € | 91 % | 37 % | 2/6 |
 | IBEX | 0.05 % | 1.010 € | 14 % | 35 % | 2/6 |
 | DAX | 0.02 % | 736 € | 46 % | 38 % | 2/6 |
@@ -88,7 +88,7 @@ Backtest walk-forward completo con aprendizaje online y búsqueda nocturna (`res
 | XOM | 0.10 % | 95 € | 92 % | 32 % | 1/6 |
 | MSFT | 0.10 % | 63 € | 94 % | 33 % | 1/6 |
 
-Con coste bajo (0,02 %, poco realista para CFD de acciones): TSLA 39.246 € (caída 82 %. años + 4/6); AAPL 2.608 € (caída 52 %. años + 3/6); NVDA 946 € (caída 75 %. años + 3/6); META 672 € (caída 78 %. años + 1/6); MSFT 388 € (caída 69 %. años + 2/6); AMZN 208 € (caída 88 %. años + 2/6).
+Con coste bajo (0,02 %, poco realista para CFD de acciones): TSLA 39.246 € (caída 82 %, años + 4/6); AAPL 2.608 € (caída 52 %, años + 3/6); NVDA 946 € (caída 75 %, años + 3/6); META 672 € (caída 78 %, años + 1/6); MSFT 388 € (caída 69 %, años + 2/6); AMZN 208 € (caída 88 %, años + 2/6).
 
 **Conclusiones:**
 

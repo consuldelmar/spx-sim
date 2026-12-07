@@ -66,6 +66,28 @@ Backtest walk-forward completo con aprendizaje online y búsqueda nocturna (`res
 - La validación de 15 meses quedó dentro de un régimen favorable y fue engañosa.
 - La reversión de cierre solo funcionó en 2025–2026: era un efecto de ese periodo, no algo duradero.
 
+## 2026-12-08 · Momentum con SPY SIP 2016-2026 (años no vistos) y factores nuevos
+
+Datos: velas SIP de 5 min de Alpaca desde 2016 (gratis con más de 15 min de antigüedad; `research-extra.yml`), VIX/VIX9D/VIX3M de CBOE y fechas de Fed (federalreserve.gov), IPC y empleo (ALFRED) en `research/data/`. Motor de vivo, filtro reentrenado cada mes desde 2017 (`research/momentum_factors.py`). Resultados desde enero de 2017, compuesto desde 1.000 €.
+
+| Variante | 2017-2026 | Anual | Caída máx. | 2017-2020 | 2021-2026 | Años + |
+|---|---|---|---|---|---|---|
+| SPY comprar y mantener (sin dividendos) | 3.225 | 12,6 % | 34 % | 1.672 | 1.929 | 8/10 |
+| Momentum 5x fijo (como en vivo) | 1.638 | 5,1 % | 53 % | **642** | 2.550 | 7/10 |
+| + calendario (Fed, IPC, empleo) | 2.053 | | 53 % | 589 | 3.488 | |
+| + estructura del VIX | 1.657 | | 49 % | 658 | 2.518 | |
+| **Momentum con apalancamiento según volatilidad** (min(5, 0,05 / vol. 14 días)) | **2.246** | 8,5 % | **22 %** | 1.043 | 2.154 | 8/10 |
+| **50 % SPY + 50 % momentum ajustado** | **2.911** | 11,4 % | **21 %** | 1.368 | 2.128 | **10/10** |
+
+Con SIP desde 2020-07 y el filtro desde 2021 (como en vivo): 1.000 → 4.124 € en 2021-2026 (con IEX: 3.541 €), así que la fuente de datos no explica las diferencias.
+
+**Conclusiones:**
+
+- En años que el modelo no había visto (2017-2020), el momentum a 5x fijo pierde un 36 %. Casi todo es marzo de 2020 (−34 % en un mes; −24 % el 18/3): con volatilidad extrema, 5x fijo es demasiado.
+- Ajustar el apalancamiento a la volatilidad (como en el artículo original) es la mejora clara: misma lógica de entrada, caída máxima de 53 % a 22 %, y 2017-2020 pasa de −36 % a +4 %. A cambio gana menos en años volátiles con tendencia (2022).
+- En 10 años, el momentum solo NO bate al SPY en rentabilidad. La mezcla 50/50 con el SPY casi iguala su rentabilidad (11,4 % frente a 12,6 % anual) con caída de 21 % frente a 34 % y ningún año negativo.
+- Calendario y estructura del VIX: resultados mixtos (ayudan en 2021-2026, no en 2017-2020). No se incorporan.
+
 ## 2026-12-07 · Cartera de tendencia diaria (estilo fondos de futuros) y combinaciones
 
 `research/trend.py` con ETF diarios de Yahoo (`research-yahoo.yml`): SPY, EFA, EEM, EWJ, EZU, IWM, TLT, IEF, GLD, SLV, DBC, UUP, VNQ (sin Nasdaq); liquidez = BIL. Señal mensual = media de signos a 1, 3 y 12 meses; pesos ∝ 1/volatilidad; un día de retraso; coste 0,05 % por rotación. En dólares, con dividendos.

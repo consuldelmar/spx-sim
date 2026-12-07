@@ -45,7 +45,7 @@ jobs:
             curl -sSfL -A "$UA" https://www.federalreserve.gov/monetarypolicy/fomchistorical$y.htm -o extra/fomc_$y.html || echo "FALLO fomc $y"
           done
           for rid in 10 50; do
-            curl -sSfL -A "$UA" "https://alfred.stlouisfed.org/release/downloaddates?rid=$rid&ff=txt" -o extra/alfred_$rid.txt || echo "FALLO alfred $rid"
+            curl -sSfL --http1.1 --retry 3 -A "$UA" "https://alfred.stlouisfed.org/release/downloaddates?rid=$rid&ff=txt" -o extra/alfred_$rid.txt || echo "FALLO alfred $rid"
           done
           for r in cpi empsit; do
             curl -sSfL -A "$UA" -H "Accept-Language: en-US,en;q=0.9" -H "Accept: text/html" https://www.bls.gov/bls/news-release/$r.htm -o extra/bls_$r.html || echo "FALLO bls $r"

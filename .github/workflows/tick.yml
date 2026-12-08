@@ -21,6 +21,48 @@ permissions:
 # Exclusión mutua solo en el trabajo "tick" (no en toda la ejecución): la siguiente ejecución se lanza
 # cuando el "tick" anterior ya ha terminado, así no queda en cola esperando (el 7/12 una quedó atascada 3 h).
 jobs:
+  # Vigía: corre en cada tick del reloj sin esperar a nadie. Si con el mercado abierto el último tick
+  # completado tiene más de 20 min, abre un aviso (issue → correo) y cancela ejecuciones atascadas.
+  vigia:
+    if: ${{ inputs.origen == 'reloj' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          sparse-checkout: bot
+      - name: Comprobar que los ticks avanzan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: |
+          abierto=$(python3 -c "from bot.data import Alpaca; print(int(Alpaca().clock()['is_open']))" 2>/dev/null || echo 0)
+          ultimo=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/tick.yml/runs?per_page=30" \
+            --jq "[.workflow_runs[] | select(.id != ${GITHUB_RUN_ID}) | select(.conclusion==\"success\") | .updated_at] | first // \"\"")
+          edad=99999
+          [ -n "$ultimo" ] && edad=$(( ( $(date +%s) - $(date -d "$ultimo" +%s) ) / 60 ))
+          aviso=$(gh api "repos/${GITHUB_REPOSITORY}/issues?labels=vigia&state=open" --jq '.[0].number // ""')
+          echo "mercado abierto=$abierto · último tick correcto hace ${edad} min · aviso abierto=${aviso:-no}"
+          if [ "$abierto" = "1" ] && [ "$edad" -gt 20 ]; then
+            for id in $(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/tick.yml/runs?per_page=20" \
+              --jq "[.workflow_runs[] | select(.id != ${GITHUB_RUN_ID}) | select(.status==\"queued\" or .status==\"pending\") | select((now - (.created_at|fromdateiso8601)) > 600) | .id] | .[]"); do
+              gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/runs/$id/cancel" >/dev/null 2>&1 || gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/runs/$id/force-cancel" >/dev/null 2>&1 || true
+            done
+            if [ -z "$aviso" ]; then
+              gh api -X POST "repos/${GITHUB_REPOSITORY}/labels" -f name=vigia -f color=B60205 -f description="Avisos automáticos del vigía" >/dev/null 2>&1 || true
+              gh api -X POST "repos/${GITHUB_REPOSITORY}/issues" -f "labels[]=vigia" -f title="SPX Sim: los ticks llevan ${edad} min sin completarse" \
+                -f body="@consuldelmar Con el mercado abierto, el último tick correcto terminó hace ${edad} minutos ($ultimo). He intentado cancelar las ejecuciones atascadas. Este aviso se cierra solo cuando los ticks vuelvan a ir bien."
+            fi
+          elif [ -n "$aviso" ] && [ "$edad" -le 10 ]; then
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/$aviso/comments" -f body="Los ticks vuelven a completarse con normalidad (último hace ${edad} min). Cierro el aviso." >/dev/null
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/$aviso" -f state=closed >/dev/null
+          fi
   tick:
     runs-on: ubuntu-latest
     concurrency:

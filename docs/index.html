@@ -192,6 +192,15 @@ footer{max-width:1100px;margin:0 auto;padding:10px 16px 30px;color:var(--ink2);f
     <h2>Operaciones de hoy</h2>
     <div class="scroll" id="hoyTrades"></div>
   </div>
+  <div class="card">
+    <h2>Torneo de versiones: el conservador aprende solo</h2>
+    <p class="note">Cada noche, 7 versiones del conservador repiten el día con las mismas velas, sin dinero y sin mirar el futuro, y cada una ajusta sus propios stops y umbrales. Opera en vivo la <b>titular</b>. Otra pasa a operar si supera a la titular en más de 1 punto en los últimos 40 <i>y</i> 120 días, gana en ambos y han pasado al menos 20 días desde el último cambio. Las curvas empiezan con 1.000 € (incluye ~1 año de calentamiento histórico).</p>
+    <div class="why" id="tnNow"></div>
+    <div class="legend" id="tnLegend" style="margin-top:10px"></div>
+    <div class="chart"><canvas id="cTorneo"></canvas></div>
+    <div class="scroll" id="tnTable" style="margin-top:8px"></div>
+    <div class="scroll" id="tnChanges" style="margin-top:8px"></div>
+  </div>
 </section>
 
 <!-- ============ RESULTADOS ============ -->
@@ -294,6 +303,7 @@ footer{max-width:1100px;margin:0 auto;padding:10px 16px 30px;color:var(--ink2);f
     <p><b>1. Intradía (15:35–21:40).</b> Calcula 13 señales (tendencia de los últimos días, apertura frente al cierre anterior, máximos y mínimos de ayer y de hoy, VWAP, medias, RSI, impulso, volumen y hora) y un modelo estima la probabilidad de que el precio toque antes un objetivo arriba que uno abajo (±1,5 veces el movimiento típico de 5 min) en la próxima hora. Solo entra si esa ventaja supera el umbral aprendido <i>más</i> lo que se comería el spread, así que cuando el mercado se mueve poco opera menos. Cada operación lleva stop loss, take profit y stop dinámico; cierra si la señal se gira y siempre a las 21:40.</p>
     <p><b>2. Reversión de final de sesión (21:40–22:00).</b> Apuesta contra el movimiento del día durante los últimos 20 minutos y cierra al cierre. En 15 meses de datos, el último tramo fue en contra del día más veces de las que fue a favor, tanto en el periodo usado para diseñar como en el de prueba. El agente la sigue en la sombra todos los días y solo la usa si sus últimos 40 días suman positivo.</p>
     <p><b>Aprendizaje.</b> Cada predicción se comprueba cuando se resuelve y corrige el modelo al momento. Cada noche se reentrena con toda la memoria (lo reciente pesa más) y prueba ~250 combinaciones de stop, take profit, umbral y stop dinámico sobre los últimos 15 días, usando las predicciones que el modelo hizo <i>en su momento</i> (no las de un modelo que ya ha visto esos días, que engañarían). Los parámetros se mueven solo un 40 % hacia la mejor combinación.</p>
+    <p><b>Torneo de versiones.</b> Para que el conservador mejore solo, cada noche compiten en la sombra 7 versiones con las mismas velas: el modelo actual, el modelo con patrones de velas, el modelo al revés, el modelo solo cuando acierta por encima del 52 %, la vuelta al VWAP, la ruptura de la primera media hora y solo la reversión de cierre. Todas usan el mismo gestor de riesgo y el mismo ajuste nocturno. Si otra versión supera de forma clara y sostenida a la que opera (más de 1 punto en 40 y en 120 días, ganando en ambos), pasa a operar en vivo con el capital que haya.</p>
     <p><b>Calentamiento.</b> Antes del primer día en vivo, el agente repasó ~1 año de historia real como si lo viviera, aprendiendo igual que lo hará en vivo. Esos resultados se muestran aparte.</p>
     <p><b>Supuestos.</b> Empieza con 1.000 € y cada día opera con lo que tenía al cierre del anterior (convertido a dólares al cambio del BCE), apalancamiento <span class="levtxt">3x</span> (como un CFD sobre el S&amp;P 500 o los fondos UPRO/SPXL; cierre forzoso si una operación perdiera el 50 % del capital), sin posiciones de un día para otro. Coste: el spread de un CFD del S&amp;P 500, <span id="spreadtxt">1 punto</span> por operación completa (eToro ~1 punto; XTB ~0,4–0,6), sin comisiones ni financiación nocturna porque no se mantiene de un día a otro. Si dentro de una vela se tocan el stop y el objetivo, se asume lo peor.</p>
     <p class="note">Es una simulación con fines de prueba. Resultados pasados o simulados no garantizan resultados futuros.</p>
@@ -325,8 +335,9 @@ async function load(){
     ['live.json','days.json','trades.json','backtest_days.json','backtest_trades.json','model.json'].map(get));
   const [mlive, mdays, mtrades, mbt, mmodel] = await Promise.all(
     ['mom_live.json','mom_days.json','mom_trades.json','mom_backtest.json','mom_model.json'].map(get));
+  const torneo = await get('torneo.json');
   D = {live, days:days||[], trades:trades||[], bdays:bdays||[], btrades:btrades||[], model,
-       mlive, mdays:mdays||[], mtrades:mtrades||[], mbt, mmodel};
+       mlive, mdays:mdays||[], mtrades:mtrades||[], mbt, mmodel, torneo};
   if(!D.days.length && D.bdays.length && !load.once){ src.res='bt'; src.ops='bt'; src.par='all'; setSeg('#segRes','bt'); setSeg('#segOps','bt'); setSeg('#segPar','all'); }
   load.once = true;
   render();
@@ -797,10 +808,36 @@ function renderCompare(){
       [o.v[3],o.v[0],o.v[1],o.v[2]].map(v=>`<td class="n ${cls(v)}">${pct(v,2)}</td>`).join('')+'</tr>').join('') + '</table>';
 }
 
+function renderTorneo(){
+  const T = D.torneo;
+  if(!T || !T.variantes){ $('#tnNow').innerHTML='El torneo empieza esta noche: primero cada versión se calienta con ~1 año de historia.'; return; }
+  const V = T.variantes, tit = V.find(v=>v.id===T.titular) || V[0];
+  const ch = V.filter(v=>v.id!==tit.id && v.r40!=null).sort((a,b)=>(b.r40+b.r120)-(a.r40+a.r120))[0];
+  $('#tnNow').innerHTML = `Opera ahora: <b>${tit.nombre}</b>` + (ch? ` · mejor aspirante: <b>${ch.nombre}</b> (${pct(ch.r40,1)} en 40 días frente a ${pct(tit.r40,1)})` : '');
+  const path = v => { let c=1000; return [1000].concat(v.dias.map(x=>c*=1+x[1]/100)); };
+  const ref = V.reduce((a,v)=>v.dias.length>a.dias.length?v:a, V[0]);
+  const labs = ['Inicio'].concat(ref.dias.map(x=>x[0]));
+  const ds = V.map(v=>{ const pth=path(v), off=labs.length-pth.length; const data=Array(Math.max(0,off)).fill(null).concat(pth);
+    const isT=v.id===tit.id, isC=ch&&v.id===ch.id;
+    return {label:v.nombre+(isT?' (titular)':''), data, borderColor: isT?css('--s1'):isC?css('--s2'):css('--axis'),
+      borderWidth: isT||isC?2.2:1, pointRadius:0, tension:0, order: isT?0:isC?1:2}; });
+  $('#tnLegend').innerHTML = `<span><i style="background:var(--s1)"></i>${tit.nombre} (titular)</span>` + (ch?`<span><i style="background:var(--s2)"></i>${ch.nombre}</span>`:'') + `<span><i style="background:var(--axis)"></i>Resto de versiones</span>`;
+  mk('cTorneo',{type:'line',data:{labels:labs,datasets:ds},
+    options:{interaction:{mode:'nearest',intersect:false},scales:{x:axis({grid:{display:false},ticks:{maxTicksLimit:6,callback:function(v){const l=this.getLabelForValue(v);return l==='Inicio'?l:l.slice(0,7);}}}),
+      y:axis({type:'logarithmic',ticks:{callback:v=>{const s=String(v);return /^(1|2|5)0*$/.test(s)?nf(v,0)+' €':'';}}})},
+      plugins:{tooltip:{callbacks:{title:it=>it[0].label.split('-').reverse().join('/'),label:c=>`${c.dataset.label}: ${nf(c.parsed.y,0)} €`}}}}});
+  $('#tnTable').innerHTML = `<table><tr><th>Versión</th><th class="n">40 días</th><th class="n">120 días</th><th class="n">Desde el inicio</th><th class="n">Op.</th><th class="n">Ganadoras</th></tr>` +
+    V.slice().sort((a,b)=>(b.r40??-1e9)-(a.r40??-1e9)).map(v=>`<tr><td>${v.id===tit.id?'★ ':''}${v.nombre}</td><td class="n ${cls(v.r40)}">${pct(v.r40,1)}</td><td class="n ${cls(v.r120)}">${pct(v.r120,1)}</td><td class="n ${cls(v.total)}">${pct(v.total,1)}</td><td class="n">${v.ops}</td><td class="n">${v.acierto==null?'—':pct(v.acierto,0)}</td></tr>`).join('') + '</table>';
+  const nm = Object.fromEntries(V.map(v=>[v.id,v.nombre]));
+  $('#tnChanges').innerHTML = T.cambios && T.cambios.length ? `<table><tr><th>Fecha</th><th>Cambio de titular</th></tr>` +
+    T.cambios.slice().reverse().map(c=>`<tr><td>${c.fecha.split('-').reverse().join('/')}</td><td style="white-space:normal">${nm[c.de]||c.de} → <b>${nm[c.a]||c.a}</b></td></tr>`).join('') + '</table>'
+    : '<p class="note">Todavía no ha habido cambios de titular.</p>';
+}
+
 function render(){
   base();
   const vis = document.querySelector('section.on').id;
-  renderMomentum(); renderCompare(); renderToday(); renderResults(); renderLearning(); renderOps();
+  renderMomentum(); renderCompare(); renderToday(); renderTorneo(); renderResults(); renderLearning(); renderOps();
   document.querySelectorAll('.levtxt').forEach(e=>e.textContent=nf(LEV(),0)+'x');
   if(D.model?.config?.spread_points!=null) $('#spreadtxt').textContent = nf(D.model.config.spread_points,1).replace(',0','')+' punto'+(D.model.config.spread_points==1?'':'s');
   $('#foot').textContent = D.model? `Modelo actualizado ${fDT.format(new Date(D.model.updated*1000))} · spread simulado ${nf(D.model.config.spread_points,1)} punto(s) del S&P 500 por operación · apalancamiento ${nf(LEV(),0)}x` : '';

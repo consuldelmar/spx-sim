@@ -7,6 +7,7 @@ import math
 
 from . import config as C
 from . import features as F
+from . import variants as V
 
 
 # ----------------------------- Modelo -----------------------------
@@ -22,11 +23,17 @@ class Model:
     def z(self, x):
         return self.b + sum(wi * xi for wi, xi in zip(self.w, x))
 
+    def _fit(self, x):
+        if len(self.w) < len(x):  # versiones con más señales (p. ej. "velas")
+            self.w += [0.0] * (len(x) - len(self.w))
+
     def p(self, x):
+        self._fit(x)
         z = max(-30.0, min(30.0, self.z(x)))
         return 1.0 / (1.0 + math.exp(-z))
 
     def update(self, x, y, lr, l2=C.L2, weight=1.0):
+        self._fit(x)
         g = (self.p(x) - y) * weight
         for i, xi in enumerate(x):
             self.w[i] -= lr * (g * xi + l2 * self.w[i])
@@ -176,6 +183,8 @@ def equity(tr, price):
 # ----------------------------- Ciclo del día -----------------------------
 def eod_active(state):
     """¿Usar hoy la reversión de cierre? Sí si sus últimos días (seguidos en la sombra) suman positivo."""
+    if V.get(state).get("eod_siempre"):
+        return True
     h = state.get("eod_hist", [])
     if len(h) < C.EOD_MIN_DAYS:
         return True
@@ -193,6 +202,7 @@ class Engine:
         self.s = state
         self.model = Model(state.get("model"))
         self.learn = learn_online
+        self.v = V.get(state)
 
     @property
     def P(self):
@@ -215,7 +225,15 @@ class Engine:
 
     def _features(self, ctx, day_start, price, t):
         d = self.day
-        return F.compute(self.s["daily"], ctx, day_start, price, t, d["open_t"], d["close_t"])
+        x, atr = F.compute(self.s["daily"], ctx, day_start, price, t, d["open_t"], d["close_t"])
+        if x is not None and self.v.get("features") == "velas":
+            x = list(x) + V.candles(ctx, day_start, atr)
+        return x, atr
+
+    def signal(self, x, ctx, day_start, price, atr):
+        """(probabilidad que usa el gestor, probabilidad del modelo)."""
+        pm = self.model.p(x)
+        return V.signal(self.v["signal"], pm, ctx, day_start, price, atr, self.s), pm
 
     def _record(self, smp, y):
         d = self.day
@@ -225,6 +243,8 @@ class Engine:
             st["n"] += 1; st["ok"] += ok
             if conf:
                 st["nc"] += 1; st["okc"] += ok
+        if "pm" in smp:  # aciertos del modelo (para la versión "solo en buena racha")
+            self.s["acc_hist"] = (self.s.get("acc_hist", []) + [int((smp["pm"] > 0.5) == bool(y))])[-V.ACC_WINDOW:]
         if self.learn:
             self.model.update(smp["x"], y, C.ONLINE_LR)
         d.setdefault("new_samples", []).append([[round(v, 4) for v in smp["x"]], y, d["date"]])
@@ -272,7 +292,8 @@ class Engine:
         self._label(t_end, bar["c"], bar=bar)
         x, atr = self._features(ctx, day_start, bar["c"], t_end)
         if x is not None:
-            smp = {"t": t_end, "x": x, "px": bar["c"], "p": self.model.p(x)}
+            p, pm = self.signal(x, ctx, day_start, bar["c"], atr)
+            smp = {"t": t_end, "x": x, "px": bar["c"], "p": p, "pm": pm}
             if C.LABEL_MODE == "barrier":
                 smp["up"] = bar["c"] + C.BARRIER_K * atr
                 smp["dn"] = bar["c"] - C.BARRIER_K * atr
@@ -289,8 +310,9 @@ class Engine:
             x, atr = self._features(ctx, day_start, price, t)
         if x is None:
             return None
-        p = self.model.p(x)
+        p, _ = self.signal(x, ctx, day_start, price, atr)
         can_enter, must_flat = time_flags(t, d["open_t"], d["close_t"])
+        can_enter = can_enter and self.v.get("intradia", True)
         why = self.model.why(x)
         decide(d["trader"], price, t, p, atr, self.P, can_enter, must_flat, why)
         self._end_of_day_reversal(price, t, p, atr)

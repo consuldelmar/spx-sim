@@ -249,6 +249,13 @@ def _nightly_conservative(client, clock):
         if rec:
             log(f"Aprendizaje: objetivo {rec['obj_before']} → mejor {rec['obj_best']}; "
                 f"parámetros nuevos {rec['after']}")
+        try:  # torneo de versiones (bot/torneo.py): no debe impedir el resto de la noche
+            from . import torneo
+            win = torneo.nightly(state, client, now)
+            if win:
+                log(f"Torneo: a partir de mañana opera la versión «{win}»")
+        except Exception as e:  # noqa: BLE001
+            log(f"Torneo: error {e!r}")
     save_state(state)
     publish.all(state, now, market_open=clock["is_open"])
 

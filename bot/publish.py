@@ -3,6 +3,7 @@ import os
 
 from . import config as C
 from . import features as F
+from . import variants as V
 from .engine import equity
 from .storage import DATA_DIR, write_json
 
@@ -42,6 +43,7 @@ def model(state, now):
         "samples": len(state.get("samples", [])), "warmup": state.get("warmup_info"),
         "eod_hist": state.get("eod_hist", [])[-60:],
         "capital": round(state.get("capital", C.DAILY_BUDGET_EUR), 4), "compuesto": True,
+        "variant": state.get("variant") or "actual", "variant_name": V.get(state)["nombre"],
         "config": {"budget_eur": C.DAILY_BUDGET_EUR, "leverage": C.LEVERAGE, "spread_points": C.SPREAD_POINTS, "label_mode": C.LABEL_MODE,
                    "search_days": C.SEARCH_DAYS},
     }

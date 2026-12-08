@@ -1,0 +1,29 @@
+name: Torneo del conservador (iniciar)
+# Calienta todas las versiones del conservador con ~1 año de historia y guarda su estado en la rama
+# torneo-estado. Después, cada noche el tick las actualiza solo (bot/torneo.py).
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: spx-sim
+  cancel-in-progress: false
+jobs:
+  iniciar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - name: Calentar las versiones
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: python3 -m bot.torneo iniciar
+      - name: Guardar estado del torneo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/workflows/_torneo_push.sh
+      - name: Publicar resumen
+        run: .github/workflows/_commit.sh "torneo - inicio"

@@ -5,6 +5,7 @@ Las claves sobrescriben bot/config.py (p.ej. LABEL_MODE=dir COST_EDGE_W=0).
 """
 import gzip
 import json
+import os
 import sys
 import time
 
@@ -72,11 +73,13 @@ def install_breakeven(spec):
 
 def main():
     src, out = sys.argv[1], sys.argv[2]
-    extra = [a for a in sys.argv[3:] if a.startswith(("FILTRO=", "BE="))]
+    extra = [a for a in sys.argv[3:] if a.startswith(("FILTRO=", "BE=", "VARIANTE="))]
     apply_overrides([a for a in sys.argv[3:] if a not in extra])
     for a in extra:
         if a.startswith("FILTRO="):
             install_filter(a.split("=", 1)[1])
+        elif a.startswith("VARIANTE="):
+            os.environ["SPX_VARIANTE"] = a.split("=", 1)[1]
         else:
             install_breakeven(a.split("=", 1)[1])
     from bot.data import aggregate_daily, et_date
@@ -94,6 +97,7 @@ def main():
         end_idx[et_date(b["t"])] = i + 1
     replay = dates[C.WARMUP_CONTEXT_DAYS:]
     state = new_state()
+    state["variant"] = os.environ.get("SPX_VARIANTE", "actual")
     res, trades = [], []
     t0 = time.time()
     for k, d in enumerate(replay):

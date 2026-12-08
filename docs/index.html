@@ -83,12 +83,13 @@ footer{max-width:1100px;margin:0 auto;padding:10px 16px 30px;color:var(--ink2);f
 <body>
 <header>
   <h1>SPX Sim · agente autónomo</h1>
-  <div class="sub">Simulación sin dinero real sobre SPY (réplica del S&amp;P 500) con dos agentes autónomos que aprenden de sus aciertos y errores: <b>Momentum</b> (5x, capital compuesto desde 1.000 €) y <b>Conservador</b> (<span class="levtxt">3x</span>, capital compuesto desde 1.000 €).</div>
+  <div class="sub">Simulación sin dinero real sobre SPY (réplica del S&amp;P 500) con dos agentes autónomos que aprenden de sus aciertos y errores: <b>Momentum</b> (hasta 5x según la volatilidad, capital compuesto desde 1.000 €) y <b>Conservador</b> (<span class="levtxt">3x</span>, capital compuesto desde 1.000 €).</div>
   <div class="status"><span class="dot" id="dot"></span><span id="status">Cargando…</span></div>
 </header>
 <nav><div class="in">
-  <button data-tab="mom" class="on">Momentum 5x</button>
+  <button data-tab="mom" class="on">Momentum</button>
   <button data-tab="hoy">Conservador</button>
+  <button data-tab="cmp">Comparativa</button>
   <button data-tab="res">Resultados cons.</button>
   <button data-tab="apr">Aprendizaje cons.</button>
   <button data-tab="ops">Operaciones cons.</button>
@@ -106,6 +107,7 @@ footer{max-width:1100px;margin:0 auto;padding:10px 16px 30px;color:var(--ink2);f
       <div><div class="lbl" id="mDayLbl">Hoy</div><div style="font-size:20px;font-weight:700" id="mDay">—</div></div>
       <div><div class="lbl">SPY</div><div style="font-size:20px;font-weight:700" id="mPx">—</div></div>
       <div><div class="lbl">VIX</div><div style="font-size:20px;font-weight:700" id="mVix">—</div></div>
+      <div><div class="lbl">Apalancamiento hoy</div><div style="font-size:20px;font-weight:700" id="mLev">—</div></div>
     </div>
     <div id="mPos"></div>
   </div>
@@ -142,13 +144,14 @@ footer{max-width:1100px;margin:0 auto;padding:10px 16px 30px;color:var(--ink2);f
   </div>
   <div class="card">
     <h2>Resultados en vivo</h2>
-    <p class="note">Cada día opera con el capital con que cerró el anterior (interés compuesto), con apalancamiento 5x.</p>
+    <p class="note">Cada día opera con el capital con que cerró el anterior (interés compuesto). Apalancamiento: 5x fijo hasta el 11/12/2026; desde el 14/12, 5x con el mercado tranquilo y menos cuanto más volátil (0,05 ÷ volatilidad diaria de los últimos 14 días, con un máximo de 5x).</p>
     <div class="chart sm" id="mLiveWrap"><canvas id="cMomLive"></canvas></div>
     <div class="scroll" id="mDays" style="margin-top:8px"></div>
   </div>
   <div class="card">
     <h2>Simulación histórica (ago 2020 – dic 2026)</h2>
-    <p class="note">Con datos reales y las mismas reglas: filtro reentrenado cada mes solo con lo anterior, 1.000 € iniciales, 5x, spread de 1 punto. No es una promesa de resultados futuros. Ojo: con datos del S&amp;P 500 de 2012–2019, años de mercados tranquilos, esta estrategia apenas habría ganado o habría perdido poco a poco. Funciona sobre todo cuando hay volatilidad.</p>
+    <p class="note">Con datos reales y las mismas reglas: filtro reentrenado cada mes solo con lo anterior, 1.000 € iniciales, spread de 1 punto. Dos versiones: <b>5x fijo</b> (la que operó hasta el 11/12) y <b>ajustado a la volatilidad</b> (la de desde el 14/12). En 2020-2026 la ajustada gana algo menos, pero con datos de 2016-2020 evitó perder un 36 % (el crash de marzo de 2020 a 5x fijo costó un 34 % en un mes). No es una promesa de resultados futuros.</p>
+    <div class="legend"><span><i style="background:var(--s1)"></i>Ajustado a la volatilidad</span><span><i style="background:var(--axis)"></i>5x fijo</span></div>
     <div class="chart sm"><canvas id="cMomBt"></canvas></div>
     <div class="scroll" id="mYears" style="margin-top:8px"></div>
   </div>
@@ -192,6 +195,25 @@ footer{max-width:1100px;margin:0 auto;padding:10px 16px 30px;color:var(--ink2);f
 </section>
 
 <!-- ============ RESULTADOS ============ -->
+<section id="cmp">
+  <div class="card">
+    <h2>Comparativa en vivo</h2>
+    <p class="note">Todas las líneas empiezan con 1.000 € el primer día en vivo y se actualizan al cierre de cada día. <b>SPY</b>: comprar y mantener sin apalancamiento. <b>Mezcla</b>: 50 % SPY + 50 % momentum, reequilibrada cada día.</p>
+    <div class="tiles" id="cmpTiles"></div>
+    <div class="legend" id="cmpLegend" style="margin-top:12px"></div>
+    <div class="chart"><canvas id="cCmp"></canvas></div>
+  </div>
+  <div class="card">
+    <h2>¿Cuándo plantearse dinero real?</h2>
+    <p class="note">Criterios fijados de antemano (8/12/2026) para no dejarse engañar por pocos datos. Se calculan solos con los resultados en vivo. Mientras no se cumplan todos, solo simulación.</p>
+    <div class="scroll" id="cmpCrit"></div>
+  </div>
+  <div class="card">
+    <h2>Día a día</h2>
+    <div class="scroll" id="cmpDays"></div>
+  </div>
+</section>
+
 <section id="res">
   <p class="note" style="margin:0 0 10px;color:var(--ink2)">Esta pestaña es del <b>modo conservador</b>. Los resultados del momentum están en su pestaña: «Resultados en vivo», «Operaciones» y «Simulación histórica».</p>
   <div class="seg" id="segRes"><button data-src="live" class="on">En vivo</button><button data-src="bt">Calentamiento (histórico)</button></div>
@@ -266,7 +288,7 @@ footer{max-width:1100px;margin:0 auto;padding:10px 16px 30px;color:var(--ink2);f
 <section id="info">
   <div class="card">
     <h2>Cómo funciona</h2>
-    <p><b>Modo momentum (5x, capital compuesto).</b> Basado en un estudio académico sobre el SPY (Zarattini, Aziz y Barbon, 2024). Cada día calcula cuánto se suele mover el SPY a cada hora (media de los últimos 14 días): esa es la "zona de ruido". Ignora los primeros 30 minutos y, a las :00 y :30, si el precio sale de la zona, entra a favor (largo si rompe por arriba, corto si rompe por abajo), con un stop que sigue al VWAP o a la banda, y cierra al final del día. Gana pocas veces (≈40 %), pero los días de tendencia compensan. Encima, un filtro aprende de todas las rupturas pasadas y su resultado (hora, fuerza de la ruptura, gap, volatilidad, VIX, día anterior…) y solo opera las que tienen al menos un 35 % de probabilidad de acierto. Se reentrena cada mes. Empieza con 1.000 € y cada día opera con lo que tenía al cierre del anterior, a 5x, con cierre forzoso si una operación perdiera el 50 %.</p>
+    <p><b>Modo momentum (hasta 5x, capital compuesto).</b> Basado en un estudio académico sobre el SPY (Zarattini, Aziz y Barbon, 2024). Cada día calcula cuánto se suele mover el SPY a cada hora (media de los últimos 14 días): esa es la "zona de ruido". Ignora los primeros 30 minutos y, a las :00 y :30, si el precio sale de la zona, entra a favor (largo si rompe por arriba, corto si rompe por abajo), con un stop que sigue al VWAP o a la banda, y cierra al final del día. Gana pocas veces (≈40 %), pero los días de tendencia compensan. Encima, un filtro aprende de todas las rupturas pasadas y su resultado (hora, fuerza de la ruptura, gap, volatilidad, VIX, día anterior…) y solo opera las que tienen al menos un 35 % de probabilidad de acierto. Se reentrena cada mes. Empieza con 1.000 € y cada día opera con lo que tenía al cierre del anterior. El apalancamiento se ajusta a la volatilidad: 5x si la volatilidad diaria de los últimos 14 días es del 1 % o menos y proporcionalmente menos si es mayor (por ejemplo, 2,5x con un 2 %), con cierre forzoso si una operación perdiera el 50 %. El ajuste se aplica desde el 14/12/2026, tras comprobar con datos de 2016-2020 que a 5x fijo el crash de marzo de 2020 habría costado un 34 % en un mes.</p>
     <p><b>Modo conservador (3x, capital compuesto desde 1.000 €).</b></p>
     <p>Cada 5 minutos, mientras Wall Street está abierto (15:30–22:00 hora de Madrid), un proceso automático en GitHub descarga el precio de SPY y sus velas de 5 minutos (Alpaca, datos IEX en tiempo real) y aplica dos estrategias:</p>
     <p><b>1. Intradía (15:35–21:40).</b> Calcula 13 señales (tendencia de los últimos días, apertura frente al cierre anterior, máximos y mínimos de ayer y de hoy, VWAP, medias, RSI, impulso, volumen y hora) y un modelo estima la probabilidad de que el precio toque antes un objetivo arriba que uno abajo (±1,5 veces el movimiento típico de 5 min) en la próxima hora. Solo entra si esa ventaja supera el umbral aprendido <i>más</i> lo que se comería el spread, así que cuando el mercado se mueve poco opera menos. Cada operación lleva stop loss, take profit y stop dinámico; cierra si la señal se gira y siempre a las 21:40.</p>
@@ -654,6 +676,7 @@ function renderMomentum(){
   const tot = (d && !d.settled ? d.equity : cap) - st;
   $('#mTot').textContent = `${eur(tot)} (${pct(100*tot/st,1)})`; $('#mTot').className = cls(tot);
   $('#mThr').textContent = nf(100*(L.thr||0.35),0);
+  $('#mLev').textContent = nf(L.lev||5,1).replace(',0','')+'x';
   $('#mNoDay').style.display = d ? 'none' : ''; $('#mChartWrap').style.display = d ? '' : 'none';
   if(!d) $('#mBreaks').innerHTML = '<div class="empty">Sin día en curso.</div>';
   if(d){
@@ -663,7 +686,7 @@ function renderMomentum(){
     $('#mPx').textContent = d.price? nf(d.price)+' $' : '—';
     $('#mVix').textContent = d.vix? nf(d.vix,1) : '—';
     const p = d.position;
-    $('#mPos').innerHTML = p ? `<div class="pos"><div>Posición<b>${p.side==='long'?'▲ Largo':'▼ Corto'} ×${nf(L.lev,0)}</b></div>
+    $('#mPos').innerHTML = p ? `<div class="pos"><div>Posición<b>${p.side==='long'?'▲ Largo':'▼ Corto'} ×${nf(L.lev,1).replace(',0','')}</b></div>
       <div>Entrada<b>${nf(p.entry)} $</b><span class="sub">${fT.format(new Date(p.t*1000))}</span></div>
       <div>Prob. de acierto<b>${p.p==null?'—':pct(100*p.p,0)}</b></div>
       <div>Latente<b class="${cls(p.unreal)}">${eur(p.unreal)}</b></div></div>`
@@ -704,12 +727,17 @@ function renderMomentum(){
   const bt = D.mbt;
   if(bt){
     const labs = bt.days.map(x=>x[0]);
-    mk('cMomBt',{type:'line',data:{labels:labs,datasets:[{label:'Capital',data:bt.days.map(x=>x[1]),borderColor:css('--s1'),borderWidth:2,pointRadius:0,tension:0}]},
+    const vmap = Object.fromEntries(((bt.vol||{}).days||[]).map(x=>[x[0],x[1]]));
+    const dsBt = [{label:'5x fijo',data:bt.days.map(x=>x[1]),borderColor:css('--axis'),borderWidth:1.5,pointRadius:0,tension:0}];
+    if(bt.vol) dsBt.unshift({label:'Ajustado a la volatilidad',data:labs.map(l=>vmap[l]??null),borderColor:css('--s1'),borderWidth:2,pointRadius:0,tension:0,spanGaps:true});
+    mk('cMomBt',{type:'line',data:{labels:labs,datasets:dsBt},
       options:{interaction:{mode:'index',intersect:false},scales:{x:axis({grid:{display:false},ticks:{maxTicksLimit:7,callback:function(v){const l=this.getLabelForValue(v);return l.slice(0,7);}}}),
         y:axis({type:'logarithmic',ticks:{callback:v=>{const s=String(v);return /^(1|2|5)0*$/.test(s)?nf(v,0)+' €':'';}}})},
-        plugins:{tooltip:{callbacks:{title:it=>it[0].label.split('-').reverse().join('/'),label:c=>`Capital: ${nf(c.parsed.y)} €`}}}}});
-    $('#mYears').innerHTML = `<table><tr><th>Año</th><th class="n">Empieza</th><th class="n">Acaba</th><th class="n">Rentab.</th><th class="n">Op.</th><th class="n">Ganadoras</th></tr>` +
-      Object.entries(bt.years).map(([y,v])=>{const r=100*(v.end/v.start-1); return `<tr><td>${y}</td><td class="n">${nf(v.start,0)} €</td><td class="n">${nf(v.end,0)} €</td><td class="n ${cls(r)}">${pct(r,1)}</td><td class="n">${v.ops}</td><td class="n">${pct(100*v.wins/Math.max(1,v.ops),0)}</td></tr>`;}).join('') + '</table>';
+        plugins:{tooltip:{callbacks:{title:it=>it[0].label.split('-').reverse().join('/'),label:c=>`${c.dataset.label}: ${nf(c.parsed.y)} €`}}}}});
+    const yv = (bt.vol||{}).years||{};
+    $('#mYears').innerHTML = `<table><tr><th>Año</th><th class="n">5x fijo</th><th class="n">Ajustado</th><th class="n">Op.</th><th class="n">Ganadoras</th></tr>` +
+      Object.entries(bt.years).map(([y,v])=>{const r=100*(v.end/v.start-1), w=yv[y], r2=w?100*(w.end/w.start-1):null;
+        return `<tr><td>${y}</td><td class="n ${cls(r)}">${pct(r,1)}</td><td class="n ${cls(r2)}">${pct(r2,1)}</td><td class="n">${v.ops}</td><td class="n">${pct(100*v.wins/Math.max(1,v.ops),0)}</td></tr>`;}).join('') + '</table>';
   }
   const M = D.mmodel;
   if(M && M.w){
@@ -726,10 +754,53 @@ function renderMomentum(){
     : '<div class="empty">Todavía sin operaciones en vivo.</div>';
 }
 
+function seriesStats(rets){
+  let c=1000, peak=1000, dd=0, pos=0; const path=[1000];
+  rets.forEach(r=>{ c*=1+r/100; peak=Math.max(peak,c); dd=Math.max(dd,1-c/peak); if(r>0) pos++; path.push(c); });
+  return {cap:c, tot:100*(c/1000-1), dd:100*dd, pos, n:rets.length, path};
+}
+function renderCompare(){
+  const md = D.mdays.filter(x=>x.spy_ret_pct!=null);
+  if(!md.length){ $('#cmpTiles').innerHTML='<div class="empty">La comparativa empieza con el primer día cerrado.</div>'; return; }
+  const cons = Object.fromEntries(D.days.map(x=>[x.date, x.ret_pct]));
+  const S = [
+    {k:'mom', n:'Momentum', c:css('--s1'), r:md.map(x=>x.ret_pct)},
+    {k:'mix', n:'Mezcla 50/50', c:css('--s3'), r:md.map(x=>0.5*x.spy_ret_pct+0.5*x.ret_pct)},
+    {k:'con', n:'Conservador', c:css('--s2'), r:md.map(x=>cons[x.date]??0)},
+    {k:'spy', n:'SPY', c:css('--ink2'), r:md.map(x=>x.spy_ret_pct), dash:[5,4]}];
+  S.forEach(x=>x.st=seriesStats(x.r));
+  $('#cmpTiles').innerHTML = S.map(x=>tile(x.n, nf(x.st.cap,0)+' €', `${pct(x.st.tot,1)} · peor caída ${pct(x.st.dd,1)} · días + ${x.st.pos}/${x.st.n}`, cls(x.st.tot))).join('');
+  $('#cmpLegend').innerHTML = S.map(x=>`<span><i style="background:${x.c}"></i>${x.n}</span>`).join('');
+  const labs = ['Inicio'].concat(md.map(x=>dLabel(x.date)));
+  mk('cCmp',{type:'line',data:{labels:labs,datasets:S.map(x=>({label:x.n,data:x.st.path,borderColor:x.c,borderWidth:2,borderDash:x.dash||[],pointRadius:md.length<30?3:0,pointBackgroundColor:x.c,tension:0}))},
+    options:{interaction:{mode:'index',intersect:false},scales:{x:axis({grid:{display:false},ticks:{maxTicksLimit:8}}),y:axis({ticks:{callback:v=>nf(v,0)+' €'}})},
+      plugins:{tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${nf(c.parsed.y)} €`}}}}});
+  // criterios para dinero real (fijados el 8/12/2026)
+  const tr = D.mtrades, w = tr.filter(t=>t.pnl_eur>0), l = tr.filter(t=>t.pnl_eur<=0);
+  const hit = tr.length? 100*w.length/tr.length : null;
+  const aw = w.length? w.reduce((a,t)=>a+t.ret_pct,0)/w.length : null, al = l.length? -l.reduce((a,t)=>a+t.ret_pct,0)/l.length : null;
+  const ratio = (aw!=null && al) ? aw/al : null;
+  const mom=S[0].st, mix=S[1].st, spy=S[3].st, enough = tr.length>=10;
+  const C = [
+    ['Al menos 60 días en vivo (≈3 meses)', `${md.length} días`, md.length>=60],
+    ['Al menos 40 operaciones del momentum', `${tr.length}`, tr.length>=40],
+    ['Operaciones ganadoras ≥ 35\u00a0%', hit==null?'—':pct(hit,0), enough? hit>=35 : null],
+    ['Ganancia media ≥ 2 veces la pérdida media', ratio==null?'—':nf(ratio,1)+' veces', enough? ratio>=2 : null],
+    ['Peor caída del momentum ≤ 25\u00a0%', pct(mom.dd,1), md.length>=20? mom.dd<=25 : null],
+    ['Mezcla: cae menos que el SPY y no rinde más de 3 puntos por debajo', `${pct(mix.dd,1)} vs ${pct(spy.dd,1)} · ${pct(mix.tot-spy.tot,1)}`, md.length>=20? (mix.dd<=spy.dd && mix.tot>=spy.tot-3) : null]];
+  const ok = C.filter(c=>c[2]===true).length;
+  $('#cmpCrit').innerHTML = `<table><tr><th>Criterio</th><th class="n">Ahora</th><th>Estado</th></tr>` +
+    C.map(c=>`<tr><td style="white-space:normal;min-width:150px">${c[0]}</td><td class="n" style="white-space:normal">${c[1]}</td><td>${c[2]===true?'✓ Cumple':c[2]===false?'✗ No cumple':'… Pocos datos'}</td></tr>`).join('') +
+    `</table><p class="note" style="margin-top:8px">Cumple ${ok} de ${C.length}.</p>`;
+  $('#cmpDays').innerHTML = `<table><tr><th>Día</th><th class="n">SPY</th><th class="n">Momentum</th><th class="n">Mezcla</th><th class="n">Conservador</th></tr>` +
+    md.map((x,i)=>({d:x.date, v:S.map(s=>s.r[i])})).reverse().slice(0,60).map(o=>`<tr><td>${o.d.split('-').reverse().join('/')}</td>`+
+      [o.v[3],o.v[0],o.v[1],o.v[2]].map(v=>`<td class="n ${cls(v)}">${pct(v,2)}</td>`).join('')+'</tr>').join('') + '</table>';
+}
+
 function render(){
   base();
   const vis = document.querySelector('section.on').id;
-  renderMomentum(); renderToday(); renderResults(); renderLearning(); renderOps();
+  renderMomentum(); renderCompare(); renderToday(); renderResults(); renderLearning(); renderOps();
   document.querySelectorAll('.levtxt').forEach(e=>e.textContent=nf(LEV(),0)+'x');
   if(D.model?.config?.spread_points!=null) $('#spreadtxt').textContent = nf(D.model.config.spread_points,1).replace(',0','')+' punto'+(D.model.config.spread_points==1?'':'s');
   $('#foot').textContent = D.model? `Modelo actualizado ${fDT.format(new Date(D.model.updated*1000))} · spread simulado ${nf(D.model.config.spread_points,1)} punto(s) del S&P 500 por operación · apalancamiento ${nf(LEV(),0)}x` : '';

@@ -162,7 +162,8 @@ def ensure_prof(s, client, today, now):
 def publish(s, now, market_open):
     d = s.get("day")
     live = {"updated": now, "market_open": market_open, "capital": round(s.get("capital", MO.START_CAPITAL), 4),
-            "start_capital": MO.START_CAPITAL, "lev": MO.LEV, "thr": MO.THR, "day": None}
+            "start_capital": MO.START_CAPITAL, "lev": (d or {}).get("lev", MO.LEV), "lev_max": MO.LEV,
+            "vol_k": MO.VOL_K, "vol_from": MO.VOL_FROM, "thr": MO.THR, "day": None}
     if d:
         price = d["bars"][-1][4] if d["bars"] else None
         r = d["real"]
@@ -193,7 +194,8 @@ def publish(s, now, market_open):
         "updated": now, "feats": MO.FEATS, "labels": MO.LABELS, "w": m.get("w"), "b": m.get("b"),
         "mu": m.get("mu"), "sd": m.get("sd"), "half": MO.HALF,
         "trained_for": m.get("trained_for"), "n": m.get("n"), "win_rate": m.get("win_rate"),
-        "thr": MO.THR, "lev": MO.LEV, "rows": len(s.get("rows", [])), "warmup": s.get("warmup")})
+        "thr": MO.THR, "lev": MO.LEV, "vol_k": MO.VOL_K, "vol_from": MO.VOL_FROM,
+        "rows": len(s.get("rows", [])), "warmup": s.get("warmup")})
     for fn in ("mom_days.json", "mom_trades.json"):
         if not os.path.exists(os.path.join(DATA_DIR, fn)):
             write_json(os.path.join(DATA_DIR, fn), [])

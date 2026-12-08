@@ -89,9 +89,9 @@ footer{max-width:1100px;margin:0 auto;padding:10px 16px 30px;color:var(--ink2);f
 <nav><div class="in">
   <button data-tab="mom" class="on">Momentum 5x</button>
   <button data-tab="hoy">Conservador</button>
-  <button data-tab="res">Resultados</button>
-  <button data-tab="apr">Aprendizaje</button>
-  <button data-tab="ops">Operaciones</button>
+  <button data-tab="res">Resultados cons.</button>
+  <button data-tab="apr">Aprendizaje cons.</button>
+  <button data-tab="ops">Operaciones cons.</button>
   <button data-tab="info">Cómo funciona</button>
 </div></nav>
 <main>
@@ -141,7 +141,7 @@ footer{max-width:1100px;margin:0 auto;padding:10px 16px 30px;color:var(--ink2);f
     <div class="scroll" id="mBreaks"></div>
   </div>
   <div class="card">
-    <h2>Capital en vivo</h2>
+    <h2>Resultados en vivo</h2>
     <p class="note">Cada día opera con el capital con que cerró el anterior (interés compuesto), con apalancamiento 5x.</p>
     <div class="chart sm" id="mLiveWrap"><canvas id="cMomLive"></canvas></div>
     <div class="scroll" id="mDays" style="margin-top:8px"></div>
@@ -193,6 +193,7 @@ footer{max-width:1100px;margin:0 auto;padding:10px 16px 30px;color:var(--ink2);f
 
 <!-- ============ RESULTADOS ============ -->
 <section id="res">
+  <p class="note" style="margin:0 0 10px;color:var(--ink2)">Esta pestaña es del <b>modo conservador</b>. Los resultados del momentum están en su pestaña: «Resultados en vivo», «Operaciones» y «Simulación histórica».</p>
   <div class="seg" id="segRes"><button data-src="live" class="on">En vivo</button><button data-src="bt">Calentamiento (histórico)</button></div>
   <p class="note" id="resNote" style="color:var(--ink2);font-size:13px;margin:-4px 0 10px"></p>
   <div class="tiles" id="tiles"></div>
@@ -223,6 +224,7 @@ footer{max-width:1100px;margin:0 auto;padding:10px 16px 30px;color:var(--ink2);f
 
 <!-- ============ APRENDIZAJE ============ -->
 <section id="apr">
+  <p class="note" style="margin:0 0 10px;color:var(--ink2)">Esta pestaña es del <b>modo conservador</b>. Los resultados del momentum están en su pestaña: «Resultados en vivo», «Operaciones» y «Simulación histórica».</p>
   <div class="card">
     <h2>En qué se fija el agente ahora</h2>
     <p class="note">Peso de cada señal en la predicción. Azul: empuja a comprar cuando la señal es positiva; rojo: lo contrario (p. ej., un rojo en «RSI» significa que apuesta por la vuelta a la media).</p>
@@ -247,6 +249,7 @@ footer{max-width:1100px;margin:0 auto;padding:10px 16px 30px;color:var(--ink2);f
 
 <!-- ============ OPERACIONES ============ -->
 <section id="ops">
+  <p class="note" style="margin:0 0 10px;color:var(--ink2)">Esta pestaña es del <b>modo conservador</b>. Los resultados del momentum están en su pestaña: «Resultados en vivo», «Operaciones» y «Simulación histórica».</p>
   <div class="seg" id="segOps"><button data-src="live" class="on">En vivo</button><button data-src="bt">Calentamiento</button></div>
   <div class="grid2">
     <div class="card"><h2>Por qué se cierran</h2><div class="scroll" id="reasons"></div></div>

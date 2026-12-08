@@ -18,7 +18,9 @@ from datetime import datetime
 from . import config as C
 from .data import ET, et_date
 
-LEV = 5.0
+LEV = 5.0          # apalancamiento máximo
+VOL_K = 0.05       # apalancamiento del día = min(LEV, VOL_K / volatilidad diaria de 14 días): 5x si ≤ 1 %
+VOL_FROM = "2026-12-14"   # desde esta fecha se ajusta a la volatilidad (antes: 5x fijo). Ver research/NOTAS.md
 START_CAPITAL = 1000.0
 THR = 0.35
 LOOKBACK = 14
@@ -138,8 +140,15 @@ def day_context(prof, vix_prev, vix_prev2):
 
 
 # ------------------------------------------------------------------ día de trading
+def day_lev(date, ctx):
+    """Apalancamiento del día: fijo hasta VOL_FROM; después, menor cuanto más volátil ha estado el mercado."""
+    if VOL_FROM and date >= VOL_FROM:
+        return round(min(LEV, VOL_K / max(ctx["vol14"], 1e-4)), 3)
+    return LEV
+
+
 def new_day(date, open_t, ctx, capital):
-    return {"date": date, "open_t": open_t, "ctx": {k: v for k, v in ctx.items() if k != "sigma"},
+    return {"date": date, "open_t": open_t, "lev": day_lev(date, ctx), "ctx": {k: v for k, v in ctx.items() if k != "sigma"},
             "sigma": {str(k): v for k, v in ctx["sigma"].items()}, "o": None, "start": capital, "cash": capital,
             "base": None, "real": None, "n_ent": 0, "done": [], "pv": 0.0, "vv": 0.0, "seen": 0,
             "closes": {}, "trades": [], "breakouts": [], "settled": False, "bars": []}
@@ -168,7 +177,7 @@ def _close_real(d, price, t, reason):
     d["trades"].append({"date": d["date"], "side": "long" if r["side"] > 0 else "short", "entry_t": r["t"],
                         "entry": round(r["entry"], 4), "exit_t": t, "exit": round(ex, 4),
                         "pnl_eur": round(pnl / fx, 4), "ret_pct": round(100 * pnl / r["eq0"], 3),
-                        "reason": reason, "p": r["p"], "lev": LEV})
+                        "reason": reason, "p": r["p"], "lev": d.get("lev", LEV)})
     d["real"] = None
 
 
@@ -220,7 +229,7 @@ def process_bar(d, b, model):
     vwap = d["pv"] / d["vv"] if d["vv"] > 0 else price
     r = d["real"]
     if r:  # cierre forzoso por margen (pérdida del 50 % del capital)
-        liq = r["entry"] * (1 - r["side"] * MARGIN_STOP / LEV)
+        liq = r["entry"] * (1 - r["side"] * MARGIN_STOP / d.get("lev", LEV))
         if (b["l"] <= liq) if r["side"] > 0 else (b["h"] >= liq):
             _close_real(d, liq, t_end, "margen")
     base = d["base"]
@@ -266,7 +275,7 @@ def _entries(d, b, model, slot, price, vwap, t_end):
             d["breakouts"].append({"t": t_end, "side": sd, "p": None if pr is None else round(pr, 4),
                                    "tomada": take, "price": round(price, 3)})
             if take and d["real"] is None:
-                d["real"] = {"side": sd, "entry": e, "qty": d["cash"] * LEV / e, "t": t_end,
+                d["real"] = {"side": sd, "entry": e, "qty": d["cash"] * d.get("lev", LEV) / e, "t": t_end,
                              "p": None if pr is None else round(pr, 4), "eq0": d["cash"]}
 
 
@@ -284,7 +293,9 @@ def settle(d, last_close, t_close):
             "pnl_eur": round(d["cash"] - d["start"], 4), "ret_pct": round(100 * (d["cash"] / d["start"] - 1), 4),
             "n_trades": len(d["trades"]), "wins": sum(1 for t in d["trades"] if t["pnl_eur"] > 0),
             "breakouts": len(d["breakouts"]), "taken": sum(1 for x in d["breakouts"] if x["tomada"]),
-            "base_ret_pct": round(100 * LEV * sum(r[1] for r in rows), 4), "fx": fx}
+            "base_ret_pct": round(100 * d.get("lev", LEV) * sum(r[1] for r in rows), 4), "fx": fx,
+            "lev": d.get("lev", LEV), "spy_close": round(last_close, 4),
+            "spy_ret_pct": round(100 * (last_close / d["ctx"]["p"] - 1), 4)}
     return summ, rows
 
 

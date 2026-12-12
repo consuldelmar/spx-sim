@@ -142,6 +142,33 @@ def check_bar(tr, bar, P):
                 pos["trailed"] = True
 
 
+def _handover(tr, price, t, p_up, why):
+    """Relevo a las 15:40: la intradía debe cerrar y la reversión de cierre abriría en el MISMO sentido.
+
+    En lugar de cerrar y volver a abrir (pagando el spread dos veces), se mantiene la posición:
+    la intradía se apunta cerrada al precio sin spread de salida y la de cierre empieza a ese precio,
+    sin spread de entrada y con las mismas acciones. El coste total es un solo spread, como en la realidad.
+    """
+    pos = tr["pos"]
+    s = pos["side"]
+    pnl = s * pos["qty"] * (price - pos["entry"])
+    tr["cash"] += pnl
+    tr["trades"].append({
+        "date": tr["date"], "side": "long" if s > 0 else "short",
+        "entry_t": pos["entry_t"], "entry": round(pos["entry"], 4),
+        "exit_t": t, "exit": round(price, 4), "qty": round(pos["qty"], 6),
+        "pnl_eur": round(pnl / tr["fx"], 4), "ret_pct": round(100 * pnl / pos["eq0"], 4),
+        "reason": "relevo_cierre", "p_up": pos["p_up"], "why": pos["why"], "strategy": "intradia",
+        "sl": round(pos["stop"], 4), "tp": round(pos["tp"], 4),
+    })
+    liq = price * (1 - s * C.MARGIN_STOP / C.LEVERAGE)
+    tr["pos"] = {
+        "side": s, "qty": pos["qty"], "entry": price, "entry_t": t, "atr": pos["atr"], "strategy": "cierre",
+        "stop": liq, "tp": price * (1 + s * 0.5), "lev": C.LEVERAGE, "best": price, "trailed": False,
+        "p_up": round(p_up, 4), "why": why, "eq0": tr["cash"], "relevo": True,
+    }
+
+
 def check_price(tr, price, t, P):
     pos = tr["pos"]
     if not pos:
@@ -314,12 +341,30 @@ class Engine:
         can_enter, must_flat = time_flags(t, d["open_t"], d["close_t"])
         can_enter = can_enter and self.v.get("intradia", True)
         why = self.model.why(x)
+        if must_flat:
+            self._maybe_handover(price, t, p)
         decide(d["trader"], price, t, p, atr, self.P, can_enter, must_flat, why)
         self._end_of_day_reversal(price, t, p, atr)
         d["ticks"].append([t, round(price, 3), round(p, 4)])
         d["last"] = {"t": t, "price": price, "p_up": round(p, 4), "why": why,
                      "atr": round(atr, 4), "x": [round(v, 3) for v in x]}
         return p
+
+    def _maybe_handover(self, price, t, p):
+        """Si la intradía sigue abierta y la reversión de cierre va a entrar en el mismo sentido, se pasa
+        la posición de una a otra sin cerrarla (ver _handover). Mismas condiciones que _end_of_day_reversal."""
+        d = self.day
+        tr = d["trader"]
+        check_price(tr, price, t, self.P)   # si justo ahora toca su stop u objetivo, se cierra por eso
+        pos = tr["pos"]
+        left = (d["close_t"] - t) / 60
+        if (not pos or pos.get("strategy", "intradia") != "intradia" or not C.EOD_ENABLED or d.get("eod")
+                or not d["bars"] or not (C.EOD_LAST_MIN < left <= C.EOD_START_MIN)):
+            return
+        day_open = d["bars"][0][1]
+        side = -1 if price > day_open else (1 if price < day_open else 0)
+        if side and side == pos["side"] and eod_active(self.s):
+            _handover(tr, price, t, p, [["reversion_cierre", round(-side * abs(price / day_open - 1) * 100, 3)]])
 
     def _end_of_day_reversal(self, price, t, p, atr):
         """Estrategia 2: en los últimos 20 min, apuesta contra el movimiento del día hasta el cierre.

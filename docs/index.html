@@ -324,7 +324,7 @@ const pct = (v,d=1)=> v==null||isNaN(v)?'—':nf(v,d)+' %';
 const cls = v => v>0?'up':(v<0?'down':'');
 const dLabel = s => { const [y,m,d]=s.split('-'); return `${d}/${m}`; };
 const STRAT = {intradia:'Intradía', cierre:'Reversión de cierre'};
-const REASON = {stop_loss:'Stop loss',stop_dinamico:'Stop dinámico',take_profit:'Take profit','señal_contraria':'Señal contraria',cierre_dia:'Cierre del día'};
+const REASON = {stop_loss:'Stop loss',stop_dinamico:'Stop dinámico',take_profit:'Take profit','señal_contraria':'Señal contraria',cierre_dia:'Cierre del día',relevo_cierre:'Relevo (sigue la de cierre)'};
 const BUDGET = () => D.model?.config?.budget_eur || 1000;
 const LEV = () => D.model?.config?.leverage || 3;
 let D = {}, charts = {}, src = {res:'live', ops:'live', par:'live'};

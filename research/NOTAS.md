@@ -1,5 +1,32 @@
 # Notas de investigación
 
+## 2026-12-12 · ¿Sirve lo que aprenden los agentes?
+
+**Conservador** (`research/backtest.py` con velas de 5 min hechas con las de 1 min, jun 2024 – dic 2026, 3x, compuesto):
+
+| Variante | Jun 2024 – jun 2025 | Jul 2025 – dic 2026 | Acierto de la predicción |
+|---|---|---|---|
+| **Actual** (aprende a predecir + ajusta stops/objetivos cada noche con 15 días) | **768 €** | **1.151 €** | 49,8 % / 51,4 % |
+| Stops y objetivos fijos (`FIX_…` = valores por defecto) | 610 € | 897 € | igual |
+| Modelo congelado (`ONLINE_LR=0 NIGHTLY_LR=0`: no aprende a predecir) | 681 € | 1.162 € | 50,8 % / 50,9 % |
+| Ajuste nocturno con 60 días (`SEARCH_DAYS=60`) | 563 € | 929 € | igual |
+
+- El ajuste nocturno de stops, objetivos y umbral (aprender de cómo salieron las operaciones) sí ayuda en los dos periodos, y con 15 días mejor que con 60.
+- Aprender a predecir no mejora el acierto: se queda en el 49–52 % todos los semestres, igual que con el modelo congelado.
+- Aun así, el conjunto pierde en el primer periodo: el aprendizaje reduce pérdidas, pero no crea una ventaja.
+- Relevo de las 15:40 (no cerrar y reabrir en el mismo sentido): 873 → 884 € en los 631 días; cambia 29 días y no empeora ninguno.
+
+**Momentum** (filas de `state/mom_rows.json`, apalancamiento según volatilidad):
+
+| Filtro | 2021–2023 | 2024–2026 |
+|---|---|---|
+| Sin filtro | x2,02 (caída 29 %) | x0,64 (caída 53 %) |
+| **Reentrenado cada mes (actual)** | **x2,26 (14 %)** | **x1,40 (19 %)** |
+| Reentrenado cada año | x2,01 | x1,49 |
+| Congelado con datos hasta 2023 | — | x1,47 |
+
+- Aprender de las rupturas pasadas es lo que hace rentable al momentum. Reentrenar cada mes en vez de una vez apenas cambia el resultado: lo aprendido es estable.
+
 ## 2026-12-12 · ¿Revisar cada minuto en vez de cada 5? (conservador)
 
 `research/cadencia.py`: velas reales de 1 min de SPY (IEX, `research.yml` con timeframe=1Min), de jun 2024 a dic 2026 (631 días). Las velas de 5 min se construyen con las de 1 min, así que el modelo, el aprendizaje y los parámetros son idénticos en todas las variantes; solo cambia cada cuánto se actúa. Capital compuesto, 3x, 1 punto de spread.

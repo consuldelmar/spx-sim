@@ -11,6 +11,9 @@ on:
       simbolos:
         description: "Símbolos separados por comas (vacío = SPY → bars.json.gz)"
         default: ""
+      timeframe:
+        description: "Tamaño de vela: 5Min (por defecto) o 1Min → bars_1Min.json.gz"
+        default: "5Min"
 permissions:
   contents: write
 jobs:
@@ -29,6 +32,7 @@ jobs:
       - env:
           ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          TIMEFRAME: ${{ inputs.timeframe }}
         run: python3 -m research.fetch ${{ inputs.start }} ${{ inputs.simbolos }}
       - name: Publicar en una rama temporal (se borra tras descargarla)
         run: |

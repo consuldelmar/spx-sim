@@ -1,4 +1,4 @@
-"""Descarga velas de 5 min (sesión regular) para investigación.
+"""Descarga velas de 5 min (o de TIMEFRAME, p. ej. 1Min) de la sesión regular para investigación.
 
 Uso: python3 -m research.fetch 2025-06-01            → bars.json.gz (SPY)
      python3 -m research.fetch 2020-07-01 DIA,IWM    → bars_DIA.json.gz, bars_IWM.json.gz (ajustadas por splits)
@@ -14,12 +14,13 @@ from bot.data import Alpaca, ET, DATA_URL, _get, iso, parse_ts, rth
 
 
 FEED = os.environ.get("FEED", "iex")  # FEED=sip → todo el mercado (gratis si tiene más de 15 min)
+TF = os.environ.get("TIMEFRAME") or "5Min"  # TIMEFRAME=1Min → velas de 1 min (bars_1Min.json.gz)
 
 
 def bars(c, symbol, start_dt, end_dt, adjustment):
     out, token = [], None
     while True:
-        p = {"timeframe": "5Min", "start": iso(start_dt), "end": iso(end_dt), "feed": FEED,
+        p = {"timeframe": TF, "start": iso(start_dt), "end": iso(end_dt), "feed": FEED,
              "limit": 10000, "adjustment": adjustment, "sort": "asc"}
         if token:
             p["page_token"] = token
@@ -49,6 +50,7 @@ if len(sys.argv) > 2:
         print(sym, "velas", len(bb))
 else:
     bb = bars(c, "SPY", start, end, "raw")
-    with gzip.open("bars.json.gz" if FEED == "iex" else f"bars_{FEED}.json.gz", "wt") as f:
+    name = "bars" + ("" if FEED == "iex" else f"_{FEED}") + ("" if TF == "5Min" else f"_{TF}")
+    with gzip.open(name + ".json.gz", "wt") as f:
         json.dump({"bars": bb, "close": cal}, f)
     print("velas", len(bb), "días calendario", len(cal))

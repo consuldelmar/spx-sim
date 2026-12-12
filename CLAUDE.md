@@ -27,8 +27,11 @@ Simulación sin dinero real sobre SPY. Léelas antes de tocar nada; el README de
 - `nightly.yml` llega con horas de retraso; da igual porque el primer tick tras el cierre ya liquida.
 - `torneo.yml`: compara variantes del conservador cada noche y mantiene la titular.
 - `research.yml`: descarga datos a la rama temporal `research-data` (y `accion=borrar` al terminar).
-- Tarea programada de Claude «Análisis semanal SPX Sim»: sábados a las 10:17 (Madrid), escribe
-  `informes/AAAA-MM-DD.md`.
+- `semanal.yml` (sábados 09:07 Madrid, sin Claude): `bot/semanal.py` escribe las cifras de la semana en
+  `informes/semana-AAAA-MM-DD.md`.
+- Tarea programada de Claude «Análisis mensual SPX Sim» (Sonnet), el día 1 de cada mes: lee los informes
+  semanales del mes, interpreta y propone como máximo 3 mejoras en `informes/mes-AAAA-MM.md`. Se pasó de
+  semanal a mensual para gastar menos cuota de Claude.
 
 ## Validar una idea de estrategia
 

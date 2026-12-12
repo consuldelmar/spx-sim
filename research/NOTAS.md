@@ -1,5 +1,25 @@
 # Notas de investigación
 
+## 2026-12-12 · ¿Revisar cada minuto en vez de cada 5? (conservador)
+
+`research/cadencia.py`: velas reales de 1 min de SPY (IEX, `research.yml` con timeframe=1Min), de jun 2024 a dic 2026 (631 días). Las velas de 5 min se construyen con las de 1 min, así que el modelo, el aprendizaje y los parámetros son idénticos en todas las variantes; solo cambia cada cuánto se actúa. Capital compuesto, 3x, 1 punto de spread.
+
+| Variante | Desarrollo (jun 2024 – jun 2025) | Prueba (jul 2025 – dic 2026) | Ops/día (prueba) | Acierto (prueba) |
+|---|---|---|---|---|
+| **Cada 5 min (actual)** | **1.000 → 768 €** | **1.000 → 1.138 €** | 3,72 | 42,9 % |
+| Stops con velas de 1 min (stop dinámico cada 5) | 752 € | 1.136 € | 3,72 | 42,8 % |
+| Stops y stop dinámico cada minuto | 537 € | 748 € | 4,00 | 32,9 % |
+| El agente actual ejecutado cada minuto | 545 € | 766 € | 4,13 | 39,9 % |
+| Todo cada minuto (decisiones, stops y stop dinámico) | 422 € | 621 € | 4,72 | 33,4 % |
+
+**Conclusiones:**
+
+- Actuar cada minuto empeora mucho en los dos periodos. El modelo predice a 1 hora con señales de velas de 5 min: dentro de esos 5 minutos la señal apenas cambia, pero el precio sí, así que cruza el umbral más veces por puro ruido. Resultado: más operaciones, peor acierto y más spread.
+- Mover el stop dinámico cada minuto es lo peor: el ruido de 1 minuto lo toca antes de tiempo.
+- Revisar los stops con más detalle (sin mover más el stop dinámico) no cambia nada.
+- En el momentum ya se vio lo mismo: revisar el stop cada 5 min en vez de cada 30 deja x1,16 frente a x4,04 (ver «Rejilla de 45 salidas»). Sus entradas solo se miran a HH:00 y HH:30.
+- **Se mantienen los 5 minutos.**
+
 ## 2026-12-06 · Modo predictivo con patrones (velas y formaciones)
 
 **Pregunta:** ¿un modelo con patrones clásicos predice mejor que el modo conservador?

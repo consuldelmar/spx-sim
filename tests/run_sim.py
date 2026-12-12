@@ -2,7 +2,9 @@
 import random, sys, time
 from datetime import datetime
 sys.path.insert(0, ".")
-import os; os.environ.setdefault("SPX_SIM_ROOT", "/tmp/spx-sim-test")
+import os, shutil; os.environ.setdefault("SPX_SIM_ROOT", "/tmp/spx-sim-test")
+if os.environ["SPX_SIM_ROOT"].startswith("/tmp/"):  # empezar siempre de cero: con estado previo los resultados cambian
+    shutil.rmtree(os.environ["SPX_SIM_ROOT"], ignore_errors=True)
 from tests import fake
 import bot.run as R
 import bot.data as D

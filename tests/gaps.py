@@ -2,7 +2,8 @@
 import sys, json
 from datetime import datetime
 sys.path.insert(0, ".")
-import os; os.environ["SPX_SIM_ROOT"] = "/tmp/spx-sim-gaps"
+import os, shutil; os.environ["SPX_SIM_ROOT"] = "/tmp/spx-sim-gaps"
+shutil.rmtree("/tmp/spx-sim-gaps", ignore_errors=True)  # empezar siempre de cero: con estado previo los resultados cambian
 from tests import fake
 import bot.run as R, bot.data as D
 R.Alpaca = fake.FakeAlpaca

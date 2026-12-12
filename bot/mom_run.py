@@ -123,7 +123,7 @@ def tick(client, clock, now, nightly=False):
             else:
                 s["day"] = MO.new_day(today, _open_t(today), ctx, s["capital"])
                 s["day"]["close_t"] = clock["next_close"]
-                log(f"Nuevo día {today}: capital {s['capital']:.2f} € × {MO.LEV:.0f} · VIX {vp}")
+                log(f"Nuevo día {today}: capital {s['capital']:.2f} € × {s['day']['lev']:g} · VIX {vp}")
         d = s.get("day")
         if d and d["date"] == today and not d["settled"]:
             bars = [b for b in client.bars(datetime.fromtimestamp(d["open_t"] - 600, timezone.utc),
